@@ -1,0 +1,40 @@
+## u20261225a | 25.12.2026 · Call voice and updates from GitHub
+• Voice changer in calls: cleaner sound, as loud as your normal voice.
+• New versions are found in GitHub Releases.
+• What's new is refreshed from GitHub without installing a new build.
+
+## u20261221a | 21.12.2026 · More voices and a quick strip
+• Added 10 new voices: female, male, child, demon, telephone, megaphone, echo, ghost, underwater, big robot. 16 in total.
+• While recording a voice message, tap or hold the timer to open the quick voice strip. Pick a voice and the strip closes.
+• Calls now have a "Voice" button with the same strip.
+
+## u20261220h | 20.12.2026 · Telegram 13.4.6
+• The mod is updated to the official Telegram 13.4.6 base (was 13.4.3): fixes and new features from Telegram.
+
+## u20261220g | 20.12.2026 · Account icons
+• Fixed the icons in the account card: instead of an empty blob and the old "i" there is now a "#" icon for the account ID and a calendar for the creation date.
+
+## u20261220f | 20.12.2026 · Anonymous statistics
+• Added the "Anonymous usage statistics" switch (Privacy). Once a day the app sends only a random installation number and the version, without Telegram ID, name, phone or chats. You can turn it off any time.
+
+## u20261220e | 20.12.2026 · Update search
+• The update check now notices regular "#обнова" posts without a version number that are published in the forum, and shows a bar with a link.
+
+## u20261220d | 20.12.2026 · Update check
+• The update check now retries if there was no network at launch and checks again every few hours instead of only once per launch.
+
+## u20261220c | 20.12.2026 · Changelog
+• New "What's new" item in the mod settings (Updates section) shows what changed in each version.
+• The latest version is open at the top, older ones can be expanded.
+
+## u20261220b | 20.12.2026 · Session and database protection
+• Android backups are fully disabled: the session, database and mod data cannot be extracted through adb backup, cloud backup or device transfer.
+• The build now has an automatic check: if an update weakens this protection, the build fails.
+
+## u20261220a | 20.12.2026 · Anti-spam, translation, fixes
+• New "Anti-spam bots and scam" switch (Privacy). A bot, an account marked as scam or fake, or a deleted account that writes first is blocked on its first message and the chat is removed.
+• Notifications from such accounts are not shown. Unread scam chats already in the list are removed too.
+• All accounts are checked one by one, without loading the CPU or memory.
+• The whole mod is translated: Ukrainian, Russian, English, Kazakh. The language is picked automatically from Telegram or the phone.
+• Plugin documentation is available in all four languages.
+• Fixed a crash when tapping "Block" in the blocked users list.

@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SealGram's own cold-start splash icon: the seal mark, reusing the exact
+  paths from ic_sealgram_foreground (the app/launcher icon), so the splash
+  matches the icon the person already sees on their home screen instead of
+  the stock Telegram paper plane.
+
+  Deliberately a plain static vector, not an animated-vector like Telegram's
+  own tg_splash_320: no path morphing, no objectAnimator, nothing to drive
+  per frame. That keeps the very first frame shown at cold start as cheap as
+  possible to render, which matters most on weak/low-RAM hardware (Android
+  Go devices, e.g. a Redmi A2+) where the extra animation work could add
+  jank or memory pressure right as the process is still starting up.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="192dp"
+    android:height="192dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:pivotX="50"
+        android:pivotY="59.5"
+        android:scaleX="0.72"
+        android:scaleY="0.72"
+        android:translateX="4"
+        android:translateY="-5.5">
+        <path
+            android:pathData="M60,27 C48,27 40,35 38,46 C36,58 32,70 26,78 L20,76 L22,84 L18,90 C28,92 36,90 42,86 C54,88 66,84 72,74 C76,66 76,58 74,52 C78,50 82,46 80,42 C76,40 72,41 69,39 C68,31 65,27 60,27 Z"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="4"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M62,66 C68,66 72,70 72,76"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="4"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M68,45 L58,46 M69,48 L60,51"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="2.4"
+            android:strokeLineCap="round" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M58,35.8 a2.2,2.2 0 1,0 0.01,0 z" />
+        <path
+            android:fillColor="#2AABEE"
+            android:pathData="M78,41 a2,2 0 1,0 0.01,0 z" />
+    </group>
+</vector>

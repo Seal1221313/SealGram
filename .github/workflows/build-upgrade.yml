@@ -1,0 +1,384 @@
+name: Build SealGram (Telegram upgrade)
+
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: Gradle task (use :TMessagesProj_App:compileAfatDebugJavaWithJavac for a fast compile check)
+        default: ':TMessagesProj_App:assembleAfatRelease'
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - 'TMessagesProj/src/main/assets/sealgram_changelog*.txt'
+      - '**.md'
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: sealgram-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+      CCACHE_DIR: /home/runner/.ccache
+      CCACHE_MAXSIZE: 2G
+      CCACHE_COMPRESS: "1"
+      CCACHE_NOHASHDIR: "1"
+      CCACHE_BASEDIR: ${{ github.workspace }}
+      CCACHE_SLOPPINESS: time_macros,include_file_mtime,include_file_ctime,pch_defines
+    steps:
+      - name: Checkout (with submodules)
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Security invariants (session and database protection)
+        run: python3 tools/security_check.py
+
+      - name: Changelog files are consistent
+        run: python3 tools/changelog_check.py
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Free disk space
+        run: |
+          ( sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/lib/android/sdk/system-images || true ) &
+          ( sudo rm -rf /usr/share/swift /usr/local/share/boost /usr/local/.ghcup /usr/local/share/powershell /opt/az /usr/local/julia* || true ) &
+          ( sudo docker system prune -af >/dev/null 2>&1 || true ) &
+          wait
+          for d in /usr/local/lib/android/sdk/ndk/*; do case "$d" in *27.2.12479018) ;; *) sudo rm -rf "$d" ;; esac; done
+          sudo apt-get clean || true
+          df -h
+
+      - name: Swap (safety margin for R8 and native links)
+        run: |
+          sudo swapoff -a || true
+          sudo rm -f /mnt/swapfile
+          sudo fallocate -l 10G /mnt/swapfile
+          sudo chmod 600 /mnt/swapfile
+          sudo mkswap /mnt/swapfile >/dev/null
+          sudo swapon /mnt/swapfile
+          free -m
+
+      - name: Android SDK and native toolchain
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+
+      - name: Compute build version
+        run: |
+          BASE_CODE=$(grep -E '^APP_VERSION_CODE=' gradle.properties | head -1 | cut -d= -f2)
+          BASE_NAME=$(grep -E '^APP_VERSION_NAME=' gradle.properties | head -1 | cut -d= -f2 | sed -E 's/-b[0-9]+$//')
+          # Previous repository ended at b86: keep build numbers above it.
+          VERSION_CODE_OFFSET=1000
+          BUILD_NUMBER=$((GITHUB_RUN_NUMBER + 100))
+          APP_VERSION_CODE=$((BASE_CODE + BUILD_NUMBER + VERSION_CODE_OFFSET))
+          APP_VERSION_NAME="${BASE_NAME}-b${BUILD_NUMBER}"
+          echo "APP_VERSION_CODE=$APP_VERSION_CODE" >> "$GITHUB_ENV"
+          echo "APP_VERSION_NAME=$APP_VERSION_NAME" >> "$GITHUB_ENV"
+          echo "Build version: **${APP_VERSION_NAME}** (versionCode ${APP_VERSION_CODE}*10+abi)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Inject API credentials from repository secrets
+        env:
+          APP_ID: ${{ secrets.APP_ID || secrets.TG_API_ID }}
+          APP_HASH: ${{ secrets.APP_HASH || secrets.TG_API_HASH }}
+        run: |
+          set -euo pipefail
+          test -n "$APP_ID" || { echo "::error::Missing TG_API_ID (or APP_ID) secret"; exit 1; }
+          test -n "$APP_HASH" || { echo "::error::Missing TG_API_HASH (or APP_HASH) secret"; exit 1; }
+          printf '%s' "$APP_ID" | grep -qE '^[0-9]+$' || { echo "::error::TG_API_ID must be numeric"; exit 1; }
+          printf '%s' "$APP_HASH" | grep -qE '^[0-9a-fA-F]+$' || { echo "::error::TG_API_HASH must be hex"; exit 1; }
+          F=TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java
+          sed -i "s/public static int APP_ID = [0-9]*;/public static int APP_ID = ${APP_ID};/" "$F"
+          sed -i "s/public static String APP_HASH = \"[0-9a-fA-F]*\";/public static String APP_HASH = \"${APP_HASH}\";/" "$F"
+          grep -q "public static int APP_ID = ${APP_ID};" "$F"
+          grep -q "public static String APP_HASH = \"${APP_HASH}\";" "$F"
+          echo "Using API credentials from secrets"
+
+      - name: Restore signing key from repository secrets
+        env:
+          KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          test -n "$KEYSTORE_B64" || { echo "::error::Missing SIGNING_KEYSTORE_BASE64"; exit 1; }
+          test -n "$STORE_PASS" || { echo "::error::Missing SIGNING_STORE_PASSWORD"; exit 1; }
+          printf '%s' "$KEYSTORE_B64" | base64 -d > TMessagesProj/config/release.keystore
+          chmod 600 TMessagesProj/config/release.keystore
+          test -s TMessagesProj/config/release.keystore
+          ALIAS=$(keytool -list -v -keystore TMessagesProj/config/release.keystore -storepass "$STORE_PASS" | awk -F': ' '/Alias name:/{print $2; exit}')
+          test -n "$ALIAS" || { echo "::error::No private key alias in SIGNING_KEYSTORE_BASE64"; exit 1; }
+          keytool -list -keystore TMessagesProj/config/release.keystore -storepass "$STORE_PASS" -alias "$ALIAS" >/dev/null
+          KEY_CERT=$(keytool -list -v -keystore TMessagesProj/config/release.keystore -storepass "$STORE_PASS" -alias "$ALIAS" | awk -F': ' '/SHA256:/{print $2; exit}' | tr -d ': \r' | tr 'A-F' 'a-f')
+          test -n "$KEY_CERT" || { echo "::error::Cannot read the certificate from the signing keystore"; exit 1; }
+          # Only non-secret values go to GITHUB_ENV; passwords stay in step env / secrets.
+          echo "RELEASE_KEY_ALIAS=$ALIAS" >> "$GITHUB_ENV"
+          echo "ORG_GRADLE_PROJECT_RELEASE_KEY_ALIAS=$ALIAS" >> "$GITHUB_ENV"
+          echo "SIGNING_KEY_CERT=$KEY_CERT" >> "$GITHUB_ENV"
+
+      - name: Install ccache and restore its cache
+        run: |
+          command -v ccache >/dev/null || sudo apt-get install -y -qq ccache
+          mkdir -p "$CCACHE_DIR"
+          ccache --version | head -n 1
+
+      - name: Restore ccache
+        uses: actions/cache/restore@v4
+        continue-on-error: true
+        with:
+          path: /home/runner/.ccache
+          key: ccache-arm64-v1-${{ github.run_id }}
+          restore-keys: |
+            ccache-arm64-v1-
+
+      - name: Restore Gradle cache
+        uses: actions/cache/restore@v4
+        continue-on-error: true
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/caches/build-cache-1
+            ~/.gradle/wrapper
+          key: gradle-v1-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'build.gradle', 'settings.gradle', 'gradle.properties', 'TMessagesProj/build.gradle', 'TMessagesProj_App/build.gradle', 'buildSrc/build.gradle.kts') }}-${{ github.run_id }}
+          restore-keys: |
+            gradle-v1-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'build.gradle', 'settings.gradle', 'gradle.properties', 'TMessagesProj/build.gradle', 'TMessagesProj_App/build.gradle', 'buildSrc/build.gradle.kts') }}-
+            gradle-v1-
+
+      - name: Build signed APK
+        env:
+          # Signing passwords are passed through the environment (ORG_GRADLE_PROJECT_*),
+          # never on the Gradle command line, so they do not show up in process lists or logs.
+          ORG_GRADLE_PROJECT_RELEASE_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          ORG_GRADLE_PROJECT_RELEASE_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD || secrets.SIGNING_STORE_PASSWORD }}
+        run: |
+          chmod +x ./gradlew
+          set -o pipefail
+          ( while true; do sleep 300; echo "[mem] $(free -m | awk '/Mem:/{printf "used=%sMB free=%sMB ",$3,$4} /Swap:/{printf "swap=%sMB",$3}')"; done ) &
+          MON=$!
+          trap 'kill $MON 2>/dev/null || true' EXIT
+          ./gradlew --no-daemon --build-cache --stacktrace --max-workers=4 \
+            -PAPP_VERSION_CODE="$APP_VERSION_CODE" \
+            -PAPP_VERSION_NAME="$APP_VERSION_NAME" \
+            "${{ inputs.task || ':TMessagesProj_App:assembleAfatRelease' }}" 2>&1 | tee build.log
+
+      - name: Show build outputs
+        if: always()
+        run: |
+          find TMessagesProj_App/build \( -name '*.apk' -o -name '*.aab' \) 2>/dev/null | head -n 20 | while IFS= read -r f; do echo "::notice::output: $f"; done
+          ls TMessagesProj_App/build/outputs 2>&1 | head -n 10 | while IFS= read -r f; do echo "::notice::outputs dir: $f"; done
+
+      - name: Verify package, label and signature
+        if: success() && !contains(inputs.task, 'compile')
+        run: |
+          set -euo pipefail
+          APK=$(find TMessagesProj_App/build/outputs/apk -name '*.apk' -type f 2>/dev/null | head -n 1)
+          [ -n "$APK" ] || APK=$(find TMessagesProj_App/build -name '*.apk' -type f -ipath '*release*' | head -n 1)
+          test -n "$APK"
+          echo "APK: $APK"
+          echo "ABIs in APK: $(unzip -l "$APK" | grep -oE 'lib/[a-z0-9_-]+/' | sort -u | tr '\n' ' ')"
+          # Every ABI folder that ships any .so must also contain the two
+          # libraries the app loads at startup. A folder without them makes the
+          # APK install on that architecture and then die instantly, which is
+          # exactly what happened on 32-bit Go-edition devices.
+          for abi in $(unzip -l "$APK" | grep -oE 'lib/[a-z0-9_-]+/' | sed 's#lib/##; s#/##' | sort -u); do
+            for lib in libtmessages.49.so libtwidget.so; do
+              if ! unzip -l "$APK" | grep -q "lib/$abi/$lib"; then
+                echo "::error::APK ships lib/$abi/ but is missing lib/$abi/$lib"
+                exit 1
+              fi
+            done
+          done
+          unzip -l "$APK" | grep -q 'lib/armeabi-v7a/libtmessages.49.so' || { echo "::error::32-bit ARM (armeabi-v7a) support is missing"; exit 1; }
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -v 4 "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "$APK" | tee apk-badging.txt | head -n 8
+          grep -q "package: name='org.sealgram.messenger'" apk-badging.txt || { echo "::error::Unexpected package name (must be org.sealgram.messenger)"; exit 1; }
+          grep -q "versionName='${APP_VERSION_NAME}'" apk-badging.txt || { echo "::error::Unexpected versionName (expected ${APP_VERSION_NAME})"; exit 1; }
+          grep -q "application-label:'SealGram'" apk-badging.txt || { echo "::error::Unexpected app label (must be SealGram)"; exit 1; }
+          CERT=$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$APK" | awk -F': ' '/certificate SHA-256 digest/{print $2; exit}' | tr -d ': \r' | tr 'A-F' 'a-f')
+          test -n "$CERT" || { echo "::error::Cannot read APK signer certificate"; exit 1; }
+          test -n "$SIGNING_KEY_CERT" || { echo "::error::Missing expected signing certificate"; exit 1; }
+          test "$CERT" = "$SIGNING_KEY_CERT" || { echo "::error::APK signer does not match the signing keystore certificate"; exit 1; }
+          echo "APK signature matches the keystore certificate"
+          cp "$APK" SealGram.apk
+          sha256sum SealGram.apk
+
+      - name: Remove signing key from workspace
+        if: ${{ always() }}
+        run: rm -f TMessagesProj/config/release.keystore
+
+      - name: Write release notes
+        if: success() && !contains(inputs.task, 'compile')
+        run: |
+          cat > RELEASE_NOTES.md <<'EOF'
+          **SealGram — официальный Telegram 13.4.6 (7421)**
+
+          - Версия: `<VERSION>`
+          - package: `org.sealgram.messenger`
+          - коммит: `<COMMIT>`
+          - обновление поверх предыдущей SealGram возможно только при той же подписи; после смены ключа требуется переустановка
+
+          Copyright (C) 2026 Seal_code, https://seal-hub.pages.dev. GNU GPL v2 or later.
+          EOF
+          sed -i "s/<VERSION>/${APP_VERSION_NAME}/" RELEASE_NOTES.md
+          sed -i "s/<COMMIT>/${GITHUB_SHA}/" RELEASE_NOTES.md
+          echo "- SHA-256: $(sha256sum SealGram.apk | cut -d' ' -f1)" >> RELEASE_NOTES.md
+
+      - name: Publish direct APK download
+        if: success() && !contains(inputs.task, 'compile')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete sealgram-13.2.2 --cleanup-tag -y || true
+          gh release create sealgram-13.2.2 SealGram.apk \
+            --title "SealGram ${APP_VERSION_NAME}" \
+            --notes-file RELEASE_NOTES.md \
+            --latest
+
+      - name: Counter files (created once, never replaced)
+        if: success() && !contains(inputs.task, 'compile')
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view stats >/dev/null 2>&1 || gh release create stats --title stats --notes "install and daily counters" --prerelease
+          HAVE=$(gh release view stats --json assets --jq '.assets[].name')
+          for f in install.txt day.txt; do
+            echo "$HAVE" | grep -qx "$f" || { echo 1 > "$f"; gh release upload stats "$f"; }
+          done
+
+      - name: Announce the update in the forum (only when secrets exist)
+        if: success() && !contains(inputs.task, 'compile')
+        continue-on-error: true
+        env:
+          UPDATE_BOT_TOKEN: ${{ secrets.UPDATE_BOT_TOKEN }}
+          UPDATE_CHAT_ID: ${{ secrets.UPDATE_CHAT_ID }}
+          UPDATE_THREAD_ID: ${{ secrets.UPDATE_THREAD_ID }}
+        run: |
+          if [ -z "$UPDATE_BOT_TOKEN" ] || [ -z "$UPDATE_CHAT_ID" ]; then
+            echo "No update bot secrets, skipping the announcement"
+            exit 0
+          fi
+          TEXT="#обнова ${APP_VERSION_NAME}"$'\n'"https://github.com/${GITHUB_REPOSITORY}/releases/tag/sealgram-13.2.2"
+          ARGS=(--data-urlencode "chat_id=${UPDATE_CHAT_ID}" --data-urlencode "text=${TEXT}")
+          if [ -n "$UPDATE_THREAD_ID" ]; then ARGS+=(--data-urlencode "message_thread_id=${UPDATE_THREAD_ID}"); fi
+          curl -sS --max-time 20 -o /dev/null -w "announce http %{http_code}\n" "${ARGS[@]}" "https://api.telegram.org/bot${UPDATE_BOT_TOKEN}/sendMessage"
+
+      - name: Scrub secrets from build logs
+        if: ${{ always() }}
+        env:
+          APP_ID: ${{ secrets.APP_ID || secrets.TG_API_ID }}
+          APP_HASH: ${{ secrets.APP_HASH || secrets.TG_API_HASH }}
+          STORE_PASS: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          python3 - <<'PY'
+          import os
+          secrets = [os.environ.get(k, '') for k in ('APP_ID', 'APP_HASH', 'STORE_PASS', 'KEY_PASS')]
+          for path in ('build.log', 'apk-badging.txt'):
+              if not os.path.exists(path):
+                  continue
+              data = open(path, 'rb').read()
+              for value in secrets:
+                  if value:
+                      data = data.replace(value.encode(), b'***')
+              open(path, 'wb').write(data)
+          PY
+
+      - name: Report errors as annotations
+        if: failure()
+        run: |
+          grep -E "BUILD (SUCCESSFUL|FAILED)" build.log | tail -n 1 | while IFS= read -r line; do echo "::notice::$line"; done
+          grep -E "error:|FAILED|What went wrong|Execution failed|> Task .* FAILED|undefined reference|ld: error|CMake Error" build.log | head -25 | while IFS= read -r line; do
+            echo "::error::$(echo "$line" | cut -c1-300)"
+          done
+          tail -n 40 build.log | sed 's/^/  /' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload build log on failure
+        if: failure()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log-${{ github.run_number }}
+          path: build.log
+          retention-days: 1
+
+      - name: ccache stats
+        if: always()
+        run: ccache -s || true
+
+      - name: Trim caches to what is actually needed
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: |
+          ccache --evict-older-than 2d || true
+          ccache --cleanup || true
+          find ~/.gradle/caches/build-cache-1 -type f -mtime +3 -delete 2>/dev/null || true
+          find ~/.gradle/caches/modules-2 -name '*.lock' -delete 2>/dev/null || true
+          echo "Cache sizes before save:"
+          du -sh /home/runner/.ccache ~/.gradle/caches/modules-2 ~/.gradle/caches/build-cache-1 ~/.gradle/wrapper 2>/dev/null || true
+
+      - name: Save ccache
+        if: ${{ !cancelled() }}
+        uses: actions/cache/save@v4
+        continue-on-error: true
+        with:
+          path: /home/runner/.ccache
+          key: ccache-arm64-v1-${{ github.run_id }}
+
+      - name: Save Gradle cache
+        if: ${{ !cancelled() }}
+        uses: actions/cache/save@v4
+        continue-on-error: true
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/caches/build-cache-1
+            ~/.gradle/wrapper
+          key: gradle-v1-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'build.gradle', 'settings.gradle', 'gradle.properties', 'TMessagesProj/build.gradle', 'TMessagesProj_App/build.gradle', 'buildSrc/build.gradle.kts') }}-${{ github.run_id }}
+
+      - name: Keep only the newest cache of each kind
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for prefix in ccache-arm64-v1- gradle-v1-; do
+            gh cache list --ref "$GITHUB_REF" --limit 100 --json id,key,createdAt \
+              --jq "[.[] | select(.key | startswith(\"$prefix\"))] | sort_by(.createdAt) | reverse | .[1:] | .[].id" \
+              | while read -r id; do gh cache delete "$id" || true; done
+          done
+          # Hard cap for the whole repository: delete the oldest entries until the total is under 6 GB.
+          gh cache list --limit 100 --json id,sizeInBytes,createdAt > caches.json || echo '[]' > caches.json
+          python3 - <<'PY' | while read -r id; do gh cache delete "$id" || true; done
+          import json
+          items = sorted(json.load(open("caches.json")), key=lambda x: x["createdAt"])
+          total = sum(x["sizeInBytes"] for x in items)
+          limit = 6 * 1024 ** 3
+          newest = items[-2:] if len(items) >= 2 else items
+          keep = {x["id"] for x in newest}
+          for x in items:
+              if total <= limit:
+                  break
+              if x["id"] in keep:
+                  continue
+              total -= x["sizeInBytes"]
+              print(x["id"])
+          PY
+          gh cache list --limit 20 || true

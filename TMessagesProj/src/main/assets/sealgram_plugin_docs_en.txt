@@ -1,0 +1,256 @@
+## intro | What is a plugin?
+A plugin is a small script in the Lua language (dialect 5.2) that runs inside SealGram and reacts to events: startup, a new message, sending text. It is turned on and off with a single switch and changes nothing in the app itself.
+
+What a plugin can do:
+• listen to every new message (incoming and yours);
+• change the text before it is sent;
+• send messages;
+• show short notices (toasts);
+• store its own data;
+• control Ghost mode.
+
+What a plugin cannot do (on purpose): access the internet, read files, run programs, call Java. The script runs in a sandbox.
+
+Ghost itself is also a built-in plugin. Its code is shown in the "Ghost" section as an example. It is not in the "Plugins" list: it is turned on with the single button in the side panel.
+
+## quick | Your first plugin in 2 minutes
+1. Copy the code below to the clipboard (or save it to a file hello.lua).
+2. Open Plugins → "Add from clipboard" (or "Add from file").
+3. Turn on the switch next to "Hello".
+4. Open any chat: once enabled, the notice "The plugin works!" appears.
+
+```
+--@name Hello
+--@version 1.0
+--@author Me
+--@description My first plugin
+
+function on_load()
+  seal.toast("The plugin works!")
+end
+```
+
+New plugins are always added disabled. Look at the code first, then turn it on.
+
+## structure | File structure
+A file is plain UTF-8 text, up to 256 KB, with the .lua extension.
+
+Metadata is written as lines at the very beginning: --@key value. All keys are optional:
+• --@id — a short name (Latin letters, digits, _ and -). If missing, it is taken from the file name. A plugin with the same id replaces the old one (this is how updates work).
+• --@name — the name in the list.
+• --@version — the version, just text.
+• --@author — the author.
+• --@description — a one-line description.
+
+Then comes ordinary Lua code. Event handlers are global functions with fixed names (see "Events"). You can declare your own helper functions and variables.
+
+```
+--@id autosign
+--@name Signature
+--@version 1.2
+
+local SIGN = "— sent from SealGram"
+
+function on_outgoing(text, dialog_id)
+  return text .. "\n" .. SIGN
+end
+```
+
+## events | Events
+A plugin only defines the functions it needs.
+
+on_load() — the plugin was turned on. Also called when the app starts, if the plugin was enabled.
+
+on_unload() — the plugin was turned off. Not guaranteed if the system kills the app.
+
+on_message(m) — a new message arrived in any chat (incoming or yours). The table m has these fields:
+• m.id — message number;
+• m.dialog_id — chat number;
+• m.text — the text (an empty string if there is none);
+• m.out — true if the message is yours;
+• m.from_id — who sent it;
+• m.date — Unix time.
+Not called for scheduled messages. Runs in the background and does not slow down the interface.
+
+on_outgoing(text, dialog_id) — you pressed "Send". Return a string to replace the text, or nil to keep it as is. Note: if the text is changed, formatting (bold, links) is lost. The function must finish within 300 ms, otherwise the plugin is turned off automatically.
+
+```
+function on_message(m)
+  if m.out then return end
+  seal.log("from " .. m.from_id .. ": " .. m.text)
+end
+```
+
+## api | The seal.* functions
+seal.log(...) — writes to the plugin log (the "Log" button on the card) and to Logcat (tag SealPlugin). The ordinary print does the same.
+seal.toast(text) — a short notice at the bottom of the screen.
+seal.get(key, default) — read your own value; returns default if there is none.
+seal.set(key, value) — save a value: a number, a string or true/false. nil deletes it. A key is up to 64 characters, a string up to 4096.
+seal.delete(key) — delete a value.
+seal.send(dialog_id, text) — send a message on your behalf. No more than once per second (extra calls are ignored and the function returns false). Text up to 4096 characters.
+seal.me() — a table { id = ..., name = ... } of the current account.
+seal.time() — Unix time in seconds.
+seal.date([ts]) — a string like 2026-11-22 14:03:00 (for ts, or for now).
+seal.ghost{...} — control Ghost (see the "Ghost" section).
+
+Standard Lua functions available: string, table, math, bit32, pairs, ipairs, next, select, type, tostring, tonumber, pcall, error, assert, load.
+Not available (removed for safety): io, os, require, dofile, loadfile, debug, package, luajava.
+
+Important about strings: in Lua a string is a set of bytes, not characters. The # operator and string.sub, string.len count bytes. A Latin letter is 1 byte, a Cyrillic one is 2. So short checks like "starts with /" work fine, but "take the first 5 letters" gives half a word for Cyrillic text. String comparison (==), concatenation (..), string.find and string.gsub with Cyrillic patterns work correctly.
+
+```
+local n = seal.get("runs", 0) + 1
+seal.set("runs", n)
+seal.toast("Run #" .. n)
+```
+
+## examples | Ready-made examples
+A signature on every message (except commands starting with "/"):
+
+```
+--@name Signature
+function on_outgoing(text, dialog_id)
+  if string.sub(text, 1, 1) == "/" then return nil end
+  return text .. "\n— sent from SealGram"
+end
+```
+
+A counter of incoming messages:
+
+```
+--@name Counter
+function on_message(m)
+  if m.out then return end
+  seal.set("total", seal.get("total", 0) + 1)
+end
+
+function on_load()
+  seal.toast("Received in total: " .. seal.get("total", 0))
+end
+```
+
+Reply "pong" to "ping". Careful: it works in all chats, including groups.
+
+```
+--@name Ping
+function on_message(m)
+  if not m.out and m.text == "ping" then
+    seal.send(m.dialog_id, "pong")
+  end
+end
+```
+
+Auto-replacing a word before sending:
+
+```
+--@name Autoreplace
+function on_outgoing(text)
+  local out = string.gsub(text, "teh", "the")
+  return out
+end
+```
+
+## ghost | Ghost (built-in plugin)
+Ghost does not send the server signals about your activity: that you are online, that you read messages or stories, that you are typing, upload progress. The rest of the app works as usual.
+
+It is turned on and off with the single "Ghost mode" button in the side panel. Long-pressing it opens the settings: separate switches for each item and the "Send without sound" mode. There are no other Ghost buttons in the app.
+
+Here is the full code of the built-in plugin, this is what a real plugin looks like:
+
+```
+--@id ghost
+--@name Ghost
+--@version 1.1
+--@author SealGram
+--@description Doesn't mark as read, doesn't show "typing", online and uploads.
+
+function on_load()
+  seal.ghost{ enabled = true }
+end
+
+function on_unload()
+  seal.ghost{ enabled = false }
+end
+```
+
+The seal.ghost function takes a table:
+• enabled = true / false — the main switch. If the state is already the same, nothing changes (your fine-tuned settings are not reset).
+• read — reading messages;
+• typing — "typing…";
+• online — the "online" status;
+• stories — viewing stories;
+• upload — file uploads.
+For each item, true means "hide" and false means "show".
+
+```
+-- hide only reading and "typing", show online
+seal.ghost{ read = true, typing = true, online = false }
+```
+
+Ghost acts on the account that is currently active. When "Don't send online" is on, the app puts you offline once right away and then does not send status updates at all, so "last seen" does not change either. In your own profile, instead of "online" you will see "ghost · offline".
+
+## install | Installing, updating, deleting
+Adding a plugin:
+• Plugins → "Add from file" — choose a .lua or .txt (UTF-8);
+• Plugins → "Add from clipboard" — copy the code and tap.
+
+When adding, the code is checked for syntax errors. If there is an error, the plugin is not saved and the reason is shown.
+
+Updating: add a file with the same id (or the same file name), the old one is replaced. The on/off setting is kept.
+
+Deleting: on the plugin card → "Delete". The plugin's data (seal.get/set) is deleted with it.
+
+"Refresh list" re-reads all plugins from the app's storage.
+
+The files live in SealGram's private storage, other apps cannot see them. If you clear the app's data, the plugins disappear.
+
+## limits | Limits and safety
+Limits (so that one bad plugin cannot bring the app down):
+• loading a plugin — up to 2 seconds;
+• handling an event — up to 2 seconds, otherwise the plugin is turned off automatically and the reason appears on the card;
+• on_outgoing — up to 300 ms;
+• seal.send — no more than once per second;
+• file — up to 256 KB.
+
+What a plugin CAN do: see the text of all incoming messages, send messages on your behalf, change your outgoing text, control Ghost.
+
+What a plugin CANNOT do: access files, the internet, passwords, contacts, system commands, Java classes.
+
+So: install only plugins whose code you have read and understood. Someone else's script could, for example, mass-send messages (limited to 1 per second) or replace your text. New plugins are added disabled so that you can review the code before running it.
+
+## debug | Errors and debugging
+Where to look:
+• On the plugin card, a line with ⚠ is the last error.
+• The "Log" button shows the last 30 seal.log / print entries.
+• Logcat, tag SealPlugin — for those who connect adb.
+
+Typical errors:
+• attempt to index nil — you access a field of something that doesn't exist. Check: if m and m.text then …
+• attempt to concatenate nil — you join a string with nil. Use tostring(x).
+• attempt to call nil — a function with that name doesn't exist (check the name, see "The seal.* functions").
+• The plugin turned itself off — see the reason on the card: usually an infinite loop or a very long task in a handler.
+
+Tip: write a plugin in small steps, add seal.log at each one and watch the log.
+
+## faq | FAQ
+Why did the plugin turn itself off?
+It hung for more than 2 seconds (or on_outgoing for more than 300 ms) or crashed on load. The reason is shown on the card.
+
+Does on_message work for all accounts?
+Yes, events come from all connected accounts. But seal.send, seal.me and seal.ghost work with the active account.
+
+Can I access the internet or read files?
+No, this is blocked on purpose.
+
+Can I edit a message that was already sent?
+No, only the text before sending (on_outgoing).
+
+Can I make my own button or screen?
+Not yet. Plugins react to events and work without their own interface.
+
+I changed the text in on_outgoing and bold disappeared. Is it a bug?
+No. If a plugin changes the text, formatting is reset because the formatting positions no longer match the text.
+
+Will plugins survive an app update?
+Yes, they are stored in the app's data. Uninstalling the app or clearing its data removes them.
+

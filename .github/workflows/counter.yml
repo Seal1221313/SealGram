@@ -1,0 +1,24 @@
+name: Counter files
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/counter.yml
+
+permissions:
+  contents: write
+
+jobs:
+  counter:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: |
+          gh release view stats >/dev/null 2>&1 || gh release create stats --title stats --notes "install and daily counters" --prerelease
+          HAVE=$(gh release view stats --json assets --jq '.assets[].name')
+          for f in install.txt day.txt; do
+            echo "$HAVE" | grep -qx "$f" || { echo 1 > "$f"; gh release upload stats "$f"; }
+          done
