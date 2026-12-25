@@ -8,18 +8,44 @@
  */
 package org.sealgram.update;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
+import android.app.Activity;
+import android.app.Dialog;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Build;
+import android.provider.Settings;
+import android.view.Gravity;
+import android.view.Window;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+import androidx.core.content.FileProvider;
+import org.telegram.messenger.R;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.SealGramI18n;
 import org.telegram.messenger.Utilities;
-import org.telegram.ui.ActionBar.AlertDialog;
-import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.LaunchActivity;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.OutputStream;
+import java.security.MessageDigest;
+import java.util.Arrays;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -33,9 +59,10 @@ import java.util.regex.Pattern;
 public final class SealUpdateCheck {
 
     private static final String API = "https://api.github.com/repos/Seal1221313/SealGram/releases/latest";
-    private static final String PAGE = "https://github.com/Seal1221313/SealGram/releases/latest";
     private static final Pattern VERSION = Pattern.compile("(\\d+)\\.(\\d+)\\.(\\d+)-b(\\d+)", Pattern.CASE_INSENSITIVE);
     private static final long RECHECK_AFTER_SUCCESS_MS = 10L * 60 * 1000;
+    private static boolean shown;
+    private static volatile boolean downloading;
     private static final long RETRY_AFTER_FAILURE_MS = 60L * 1000;
     private static long lastAttemptAt;
     private static long lastSuccessAt;
@@ -48,6 +75,8 @@ public final class SealUpdateCheck {
         if (lastSuccessAt != 0 && now - lastSuccessAt < RECHECK_AFTER_SUCCESS_MS) return;
         if (lastAttemptAt != 0 && now - lastAttemptAt < RETRY_AFTER_FAILURE_MS) return;
         lastAttemptAt = now;
+        // A release found earlier is offered right away, even without network.
+        AndroidUtilities.runOnUIThread(() -> offer(false, 5), 1500);
         Utilities.globalQueue.postRunnable(() -> check(false));
     }
 
@@ -77,19 +106,22 @@ public final class SealUpdateCheck {
                 }
             }
             lastSuccessAt = System.currentTimeMillis();
-            final int[] remote = parse(new JSONObject(body.toString("UTF-8")).optString("name"));
-            final int[] local = parse(BuildVars.BUILD_VERSION_STRING);
-            if (remote == null || local == null) {
-                if (manual) toast(SealGramI18n.format("UpdateFail", BuildVars.BUILD_VERSION_STRING));
-                return;
+            final JSONObject release = new JSONObject(body.toString("UTF-8"));
+            final JSONArray assets = release.getJSONArray("assets");
+            for (int i = 0; i < assets.length(); i++) {
+                final JSONObject asset = assets.getJSONObject(i);
+                if (!"SealGram.apk".equals(asset.optString("name"))) continue;
+                prefs().edit()
+                        .putString("name", release.optString("name"))
+                        .putString("url", asset.optString("browser_download_url"))
+                        .putString("digest", asset.optString("digest"))
+                        .apply();
             }
-            if (!isNewer(remote, local)) {
+            if (newer() == null) {
                 if (manual) toast(SealGramI18n.format("UpdateNone", BuildVars.BUILD_VERSION_STRING));
                 return;
             }
-            final String version = remote[0] + "." + remote[1] + "." + remote[2] + "-b" + remote[3];
-            if (!manual && version.equals(ApplicationLoader.applicationContext.getSharedPreferences("sealgram_update", 0).getString("shown_version", null))) return;
-            AndroidUtilities.runOnUIThread(() -> showDialog(version, 5), manual ? 0 : 2000);
+            AndroidUtilities.runOnUIThread(() -> offer(manual, 5));
         } catch (Throwable t) {
             FileLog.d("SealUpdate: " + t.getClass().getSimpleName());
             if (manual) toast(SealGramI18n.format("UpdateFail", t.getClass().getSimpleName()));
@@ -115,27 +147,206 @@ public final class SealUpdateCheck {
         AndroidUtilities.runOnUIThread(() -> android.widget.Toast.makeText(ApplicationLoader.applicationContext, text, android.widget.Toast.LENGTH_LONG).show());
     }
 
-    /** Waits for a screen to be ready; the version is remembered only once the dialog was really shown. */
-    private static void showDialog(String version, int attempts) {
+    private static SharedPreferences prefs() {
+        return ApplicationLoader.applicationContext.getSharedPreferences("sealgram_update", 0);
+    }
+
+    /** The remembered release version, if it is newer than this build. */
+    private static String newer() {
+        final int[] remote = parse(prefs().getString("name", ""));
+        final int[] local = parse(BuildVars.BUILD_VERSION_STRING);
+        if (remote == null || local == null || !isNewer(remote, local)) return null;
+        return remote[0] + "." + remote[1] + "." + remote[2] + "-b" + remote[3];
+    }
+
+    private static void offer(boolean manual, int attempts) {
         try {
-            final BaseFragment fragment = LaunchActivity.instance != null ? LaunchActivity.getSafeLastFragment() : null;
-            if (fragment == null || fragment.getParentActivity() == null) {
-                if (attempts > 0) AndroidUtilities.runOnUIThread(() -> showDialog(version, attempts - 1), 3000);
+            final String version = newer();
+            if (version == null || (shown && !manual)) return;
+            final Activity activity = LaunchActivity.instance;
+            if (activity == null || activity.isFinishing()) {
+                if (attempts > 0) AndroidUtilities.runOnUIThread(() -> offer(manual, attempts - 1), 2000);
                 return;
             }
-            final AlertDialog.Builder builder = new AlertDialog.Builder(fragment.getParentActivity());
-            builder.setTitle("SealGram");
-            builder.setMessage(SealGramI18n.format("UpdateAvailable", version));
-            builder.setPositiveButton(SealGramI18n.t("UpdateOpenPost"), (dialog, which) ->
-                    org.telegram.messenger.browser.Browser.openUrl(fragment.getParentActivity(), PAGE));
-            builder.setNegativeButton(SealGramI18n.t("UpdateLater"), null);
-            if (fragment.showDialog(builder.create()) != null) {
-                ApplicationLoader.applicationContext.getSharedPreferences("sealgram_update", 0).edit().putString("shown_version", version).apply();
-            } else if (attempts > 0) {
-                AndroidUtilities.runOnUIThread(() -> showDialog(version, attempts - 1), 3000);
-            }
+            banner(activity, version);
+            shown = true;
         } catch (Throwable t) {
             FileLog.e(t);
         }
+    }
+
+    private static void banner(Activity activity, String version) {
+        final Dialog dialog = new Dialog(activity);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+
+        final LinearLayout card = new LinearLayout(activity);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(round(0xFF121A2B, 24));
+        card.setClipToOutline(true);
+
+        final LinearLayout top = new LinearLayout(activity);
+        top.setOrientation(LinearLayout.VERTICAL);
+        top.setGravity(Gravity.CENTER_HORIZONTAL);
+        top.setPadding(dp(20), dp(24), dp(20), dp(20));
+        top.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFF2A8BE8, 0xFF5B4BD6}));
+        final ImageView logo = new ImageView(activity);
+        logo.setImageResource(R.mipmap.ic_launcher);
+        top.addView(logo, new LinearLayout.LayoutParams(dp(84), dp(84)));
+        top.addView(text(activity, SealGramI18n.t("UpdTitle"), 22, Color.WHITE, true, Gravity.CENTER), margin(12));
+        top.addView(text(activity, "SealGram " + version, 14, 0xDDFFFFFF, false, Gravity.CENTER), margin(4));
+        card.addView(top);
+
+        final LinearLayout body = new LinearLayout(activity);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(dp(20), dp(8), dp(20), dp(16));
+        line(activity, body, R.drawable.seal_up_shield, SealGramI18n.t("UpdStable"));
+        line(activity, body, R.drawable.seal_up_spark, SealGramI18n.t("UpdNew"));
+        line(activity, body, R.drawable.seal_up_rocket, SealGramI18n.t("UpdSafe"));
+
+        final TextView action = text(activity, SealGramI18n.t("UpdBtn"), 16, Color.WHITE, true, Gravity.CENTER);
+        action.setPadding(dp(12), dp(14), dp(12), dp(14));
+        action.setBackground(round(0xFF2A8BE8, 14));
+        action.setOnClickListener(v -> start(activity, action));
+        body.addView(action, margin(18));
+
+        final TextView later = text(activity, SealGramI18n.t("UpdateLater"), 14, 0xFF9AA8C0, false, Gravity.CENTER);
+        later.setPadding(dp(12), dp(12), dp(12), dp(4));
+        later.setOnClickListener(v -> dialog.dismiss());
+        body.addView(later, margin(4));
+        card.addView(body);
+
+        final ScrollView scroll = new ScrollView(activity);
+        scroll.addView(card);
+        dialog.setContentView(scroll);
+        dialog.show();
+        final Window window = dialog.getWindow();
+        if (window != null) {
+            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            window.setLayout(Math.min(AndroidUtilities.displaySize.x - dp(32), dp(360)), LinearLayout.LayoutParams.WRAP_CONTENT);
+        }
+    }
+
+    private static int dp(int value) {
+        return AndroidUtilities.dp(value);
+    }
+
+    private static GradientDrawable round(int color, int radius) {
+        final GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(dp(radius));
+        return d;
+    }
+
+    private static LinearLayout.LayoutParams margin(int top) {
+        final LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(top);
+        return lp;
+    }
+
+    private static TextView text(Activity a, String value, int size, int color, boolean bold, int gravity) {
+        final TextView t = new TextView(a);
+        t.setText(value);
+        t.setTextSize(size);
+        t.setTextColor(color);
+        t.setGravity(gravity);
+        if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
+        return t;
+    }
+
+    private static void line(Activity a, LinearLayout parent, int icon, String value) {
+        final LinearLayout row = new LinearLayout(a);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        final ImageView image = new ImageView(a);
+        image.setImageResource(icon);
+        row.addView(image, new LinearLayout.LayoutParams(dp(26), dp(26)));
+        final TextView t = text(a, value, 14, 0xFFE6ECF7, false, Gravity.START);
+        t.setPadding(dp(12), 0, 0, 0);
+        row.addView(t, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        parent.addView(row, margin(12));
+    }
+
+    private static void start(Activity activity, TextView button) {
+        if (downloading) return;
+        if (Build.VERSION.SDK_INT >= 26 && !activity.getPackageManager().canRequestPackageInstalls()) {
+            toast(SealGramI18n.t("UpdAllow"));
+            activity.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:" + activity.getPackageName())));
+            return;
+        }
+        downloading = true;
+        button.setText(SealGramI18n.format("UpdLoading", "0%"));
+        Utilities.globalQueue.postRunnable(() -> {
+            final File apk = download(button);
+            downloading = false;
+            AndroidUtilities.runOnUIThread(() -> {
+                button.setText(SealGramI18n.t("UpdBtn"));
+                if (apk == null) {
+                    toast(SealGramI18n.t("UpdBad"));
+                    return;
+                }
+                try {
+                    final Intent intent = new Intent(Intent.ACTION_VIEW);
+                    intent.setDataAndType(FileProvider.getUriForFile(activity, ApplicationLoader.getApplicationId() + ".provider", apk),
+                            "application/vnd.android.package-archive");
+                    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    activity.startActivity(intent);
+                } catch (Throwable t) {
+                    FileLog.e(t);
+                    toast(SealGramI18n.t("UpdBad"));
+                }
+            });
+        });
+    }
+
+    /** Returns the APK only if the hash, package name and signature all match. */
+    private static File download(TextView button) {
+        HttpURLConnection c = null;
+        try {
+            final File dir = new File(ApplicationLoader.applicationContext.getFilesDir(), "cache");
+            dir.mkdirs();
+            final File file = new File(dir, "SealGram-update.apk");
+            final MessageDigest sha = MessageDigest.getInstance("SHA-256");
+            c = (HttpURLConnection) new URL(prefs().getString("url", "")).openConnection();
+            c.setConnectTimeout(10000);
+            c.setReadTimeout(30000);
+            if (c.getResponseCode() != 200) return null;
+            final long total = c.getContentLength();
+            long done = 0;
+            int last = 0;
+            try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(file)) {
+                final byte[] buf = new byte[65536];
+                for (int n; (n = in.read(buf)) != -1; ) {
+                    out.write(buf, 0, n);
+                    sha.update(buf, 0, n);
+                    done += n;
+                    final int percent = total > 0 ? (int) (done * 100 / total) : 0;
+                    if (percent != last) {
+                        last = percent;
+                        AndroidUtilities.runOnUIThread(() -> button.setText(SealGramI18n.format("UpdLoading", percent + "%")));
+                    }
+                }
+            }
+            final String digest = prefs().getString("digest", "");
+            if (digest.startsWith("sha256:")) {
+                final StringBuilder hex = new StringBuilder();
+                for (byte b : sha.digest()) hex.append(String.format("%02x", b & 0xff));
+                if (!digest.substring(7).equalsIgnoreCase(hex.toString())) return null;
+            }
+            return sameApp(file) ? file : null;
+        } catch (Throwable t) {
+            FileLog.e(t);
+            return null;
+        } finally {
+            if (c != null) c.disconnect();
+        }
+    }
+
+    private static boolean sameApp(File file) throws Exception {
+        final PackageManager pm = ApplicationLoader.applicationContext.getPackageManager();
+        final String name = ApplicationLoader.applicationContext.getPackageName();
+        final PackageInfo next = pm.getPackageArchiveInfo(file.getAbsolutePath(), PackageManager.GET_SIGNATURES);
+        final PackageInfo current = pm.getPackageInfo(name, PackageManager.GET_SIGNATURES);
+        return next != null && name.equals(next.packageName) && next.signatures != null
+                && Arrays.equals(next.signatures, current.signatures);
     }
 }

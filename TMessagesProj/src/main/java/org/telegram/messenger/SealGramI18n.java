@@ -295,6 +295,15 @@ public final class SealGramI18n {
         add("AboutForum", "Forum / discussion", "Форум / обсуждение", "Форум / обговорення", "Форум / талқылау");
         add("AboutReserve", "Backup invite link", "Резервная ссылка-приглашение", "Резервне запрошення", "Қосалқы шақыру сілтемесі");
         add("UpdateAvailable", "SealGram %1$s is out", "Вышла SealGram %1$s", "Вийшла SealGram %1$s", "SealGram %1$s шықты");
+        add("UpdTitle", "A new update is out", "Вышло обновление", "Вийшло оновлення", "Жаңарту шықты");
+        add("UpdStable", "More stable", "Работает стабильнее", "Працює стабільніше", "Тұрақтырақ жұмыс істейді");
+        add("UpdNew", "New features", "Новые функции", "Нові функції", "Жаңа мүмкіндіктер");
+        add("UpdSafe", "The file is verified, Android asks before installing", "Файл проверяется, перед установкой Android спросит", "Файл перевіряється, перед встановленням Android запитає", "Файл тексеріледі, орнату алдында Android сұрайды");
+        add("UpdBtn", "Update", "Обновить", "Оновити", "Жаңарту");
+        add("UpdLoading", "Downloading %1$s", "Скачивается %1$s", "Завантаження %1$s", "Жүктелуде %1$s");
+        add("UpdAllow", "Allow installing for SealGram, go back and press Update again", "Разрешите установку для SealGram, вернитесь и нажмите «Обновить» ещё раз", "Дозвольте встановлення для SealGram, поверніться і натисніть «Оновити» ще раз", "SealGram үшін орнатуға рұқсат беріп, қайта оралып «Жаңарту» басыңыз");
+        add("UpdBad", "Could not download or verify the update", "Не удалось скачать или проверить обновление", "Не вдалося завантажити або перевірити оновлення", "Жаңартуды жүктеу немесе тексеру мүмкін болмады");
+        add("UpdCheckRow", "Check for updates", "Проверить обновление", "Перевірити оновлення", "Жаңартуды тексеру");
         add("UpdateLater", "Later", "Позже", "Пізніше", "Кейінірек");
         add("UpdateCheckNow", "Tap to check for updates", "Нажмите, чтобы проверить обновления", "Натисніть, щоб перевірити оновлення", "Жаңартуды тексеру үшін басыңыз");
         add("UpdateNone", "You have the latest version (%1$s)", "У вас последняя версия (%1$s)", "У вас остання версія (%1$s)", "Соңғы нұсқа орнатылған (%1$s)");

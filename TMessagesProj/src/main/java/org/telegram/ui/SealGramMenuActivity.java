@@ -378,6 +378,8 @@ public class SealGramMenuActivity extends BaseFragment {
         LinearLayout updates = SealGramHubActivity.card(context, root);
         SealGramHubActivity.row(context, updates, R.drawable.msg_info, SealGramI18n.t("HubWhatsNew"), SealGramI18n.t("HubWhatsNewDesc"),
                 () -> presentFragment(SealPluginDocsActivity.changelog()));
+        SealGramHubActivity.row(context, updates, R.drawable.msg_retry, SealGramI18n.t("UpdCheckRow"), null,
+                () -> org.sealgram.update.SealUpdateCheck.checkNow());
         String v = BuildVars.BUILD_VERSION_STRING == null ? "" : BuildVars.BUILD_VERSION_STRING;
         SealGramHubActivity.row(context, updates, R.drawable.msg_info, SealGramI18n.t("HubVersionPrefix") + v, SealGramI18n.t("UpdateCheckNow"),
                 () -> org.sealgram.update.SealUpdateCheck.checkNow());
