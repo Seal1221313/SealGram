@@ -1,3 +1,6 @@
+## u20261226b | 26.12.2026 · New settings look
+• Dark frosted glass with blur and silver waves on all mod screens.
+
 ## u20261226a | 26.12.2026 · Update banner
 • A large banner tells you about a new version.
 • The update downloads inside the mod, Android asks before installing.

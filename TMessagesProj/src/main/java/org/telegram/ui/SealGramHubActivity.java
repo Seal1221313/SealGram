@@ -81,7 +81,7 @@ public class SealGramHubActivity {
         } else {
             // neutral rows (links, about, secondary items) stay plain: a
             // themed icon with no colored chip, same as a stock TextCell.
-            i.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_windowBackgroundWhiteGrayIcon), PorterDuff.Mode.SRC_IN));
+            i.setColorFilter(new PorterDuffColorFilter(org.sealgram.ui.SealGlass.SUB, PorterDuff.Mode.SRC_IN));
             int pad = AndroidUtilities.dp(5);
             i.setPadding(pad, pad, pad, pad);
         }
@@ -92,6 +92,10 @@ public class SealGramHubActivity {
         bar.setBackButtonImage(R.drawable.ic_ab_back);
         bar.setAllowOverlayTitle(true);
         bar.setTitle(title);
+        bar.setBackgroundColor(org.sealgram.ui.SealGlass.BAR);
+        bar.setTitleColor(org.sealgram.ui.SealGlass.TEXT);
+        bar.setItemsColor(org.sealgram.ui.SealGlass.TEXT, false);
+        bar.setItemsBackgroundColor(0x22FFFFFF, false);
         bar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
             public void onItemClick(int id) {
@@ -110,15 +114,14 @@ public class SealGramHubActivity {
      * group from the one above it, instead of wrapping groups in cards.
      */
     public static LinearLayout card(Context c, LinearLayout root) {
-        if (root.getChildCount() > 0) {
-            View gap = new View(c);
-            gap.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
-            root.addView(gap, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, AndroidUtilities.dp(12)));
-        }
         LinearLayout l = new LinearLayout(c);
         l.setOrientation(LinearLayout.VERTICAL);
-        l.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
-        root.addView(l, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        l.setBackground(org.sealgram.ui.SealGlass.card(l));
+        l.setClipToOutline(false);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.leftMargin = lp.rightMargin = AndroidUtilities.dp(12);
+        lp.bottomMargin = AndroidUtilities.dp(10);
+        root.addView(l, lp);
         return l;
     }
 
@@ -127,7 +130,7 @@ public class SealGramHubActivity {
         TextView t = new TextView(c);
         t.setText(text);
         t.setTextSize(14);
-        t.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueHeader));
+        t.setTextColor(org.sealgram.ui.SealGlass.TEXT);
         t.setPadding(AndroidUtilities.dp(17), AndroidUtilities.dp(14), AndroidUtilities.dp(17), AndroidUtilities.dp(8));
         root.addView(t);
     }
@@ -158,7 +161,7 @@ public class SealGramHubActivity {
         name.setText(UserObject.getUserName(user));
         name.setTextSize(18);
         name.setTypeface(Typeface.DEFAULT_BOLD);
-        name.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        name.setTextColor(org.sealgram.ui.SealGlass.TEXT);
         name.setSingleLine(true);
         texts.addView(name);
 
@@ -166,7 +169,7 @@ public class SealGramHubActivity {
         String publicUsername = UserObject.getPublicUsername(user);
         username.setText(publicUsername != null ? "@" + publicUsername : "SealGram");
         username.setTextSize(14);
-        username.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+        username.setTextColor(org.sealgram.ui.SealGlass.SUB);
         username.setSingleLine(true);
         texts.addView(username);
 
@@ -188,7 +191,7 @@ public class SealGramHubActivity {
         TextView t = new TextView(c);
         t.setText(text);
         t.setTextSize(13);
-        t.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+        t.setTextColor(org.sealgram.ui.SealGlass.SUB);
         t.setPadding(AndroidUtilities.dp(28), AndroidUtilities.dp(2), AndroidUtilities.dp(24), AndroidUtilities.dp(14));
         root.addView(t);
     }
@@ -196,7 +199,7 @@ public class SealGramHubActivity {
     static void divider(Context c, LinearLayout card, boolean withIcon) {
         if (card.getChildCount() == 0) return;
         View d = new View(c);
-        d.setBackgroundColor(Theme.getColor(Theme.key_divider));
+        d.setBackgroundColor(0x1FFFFFFF);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1);
         lp.leftMargin = AndroidUtilities.dp(withIcon ? 68 : 18);
         card.addView(d, lp);
@@ -218,13 +221,13 @@ public class SealGramHubActivity {
         TextView t = new TextView(c);
         t.setText(title);
         t.setTextSize(16);
-        t.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        t.setTextColor(org.sealgram.ui.SealGlass.TEXT);
         texts.addView(t);
         if (sub != null) {
             TextView st = new TextView(c);
             st.setText(sub);
             st.setTextSize(13);
-            st.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+            st.setTextColor(org.sealgram.ui.SealGlass.SUB);
             texts.addView(st);
         }
         r.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -246,7 +249,7 @@ public class SealGramHubActivity {
         TextView t = new TextView(c);
         t.setText(title);
         t.setTextSize(16);
-        t.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        t.setTextColor(org.sealgram.ui.SealGlass.TEXT);
         LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         tp.leftMargin = AndroidUtilities.dp(16);
         r.addView(t, tp);
@@ -254,7 +257,7 @@ public class SealGramHubActivity {
             TextView v = new TextView(c);
             v.setText(value);
             v.setTextSize(15);
-            v.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText));
+            v.setTextColor(org.sealgram.ui.SealGlass.TEXT);
             v.setMaxLines(1);
             v.setEllipsize(android.text.TextUtils.TruncateAt.END);
             v.setMaxWidth(AndroidUtilities.dp(150));
@@ -288,13 +291,13 @@ public class SealGramHubActivity {
         TextView t = new TextView(c);
         t.setText(title);
         t.setTextSize(16);
-        t.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        t.setTextColor(org.sealgram.ui.SealGlass.TEXT);
         texts.addView(t);
         if (sub != null) {
             TextView s = new TextView(c);
             s.setText(sub);
             s.setTextSize(13);
-            s.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+            s.setTextColor(org.sealgram.ui.SealGlass.SUB);
             texts.addView(s);
         }
         LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
@@ -311,8 +314,14 @@ public class SealGramHubActivity {
 
     public static ScrollView scroll(Context c, LinearLayout root) {
         ScrollView s = new ScrollView(c);
-        s.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
+        s.setBackground(org.sealgram.ui.SealGlass.background());
         s.addView(root);
+        // The cards show what is behind them, so they are redrawn while scrolling.
+        s.getViewTreeObserver().addOnScrollChangedListener(() -> {
+            for (int i = 0; i < root.getChildCount(); i++) {
+                root.getChildAt(i).invalidate();
+            }
+        });
         return s;
     }
 
@@ -362,7 +371,7 @@ public class SealGramHubActivity {
             sc.setPadding(AndroidUtilities.dp(18), AndroidUtilities.dp(10), AndroidUtilities.dp(18), AndroidUtilities.dp(10));
             status = new TextView(ctx);
             status.setTextSize(14);
-            status.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+            status.setTextColor(org.sealgram.ui.SealGlass.SUB);
             status.setText(SealStt.isBusy()
                     ? SealGramI18n.t("HubModelLoading")
                     : SealStt.installed(SealStt.lang())
@@ -425,7 +434,7 @@ public class SealGramHubActivity {
             TextView cap = new TextView(ctx);
             cap.setText(SealGramI18n.t("HubPreviewCaption"));
             cap.setTextSize(12);
-            cap.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+            cap.setTextColor(org.sealgram.ui.SealGlass.SUB);
             pv.addView(cap);
             TextView bubble = new TextView(ctx);
             bubble.setText(SealAutoReply.text());
@@ -443,7 +452,7 @@ public class SealGramHubActivity {
             TextView time = new TextView(ctx);
             time.setText(SealGramI18n.t("HubAutoReplyBubble"));
             time.setTextSize(11);
-            time.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+            time.setTextColor(org.sealgram.ui.SealGlass.SUB);
             LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             tp.gravity = Gravity.END;
             tp.topMargin = AndroidUtilities.dp(4);

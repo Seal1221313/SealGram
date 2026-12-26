@@ -81,7 +81,7 @@ public class SealRemovalActivity extends BaseFragment {
         ArrayList<SealRemovalStore.Entry> entries = SealRemovalStore.read(account, LIMIT);
         if (entries.isEmpty()) {
             addText(context, list, SealGramI18n.t("LogEmpty"),
-                    Theme.getColor(Theme.key_windowBackgroundWhiteGrayText), 15, false);
+                    org.sealgram.ui.SealGlass.SUB, 15, false);
         }
         SimpleDateFormat format = new SimpleDateFormat("d MMM HH:mm", Locale.getDefault());
         for (SealRemovalStore.Entry e : entries) {
@@ -135,7 +135,7 @@ public class SealRemovalActivity extends BaseFragment {
         TextView t = new TextView(context);
         t.setText(title);
         t.setTextSize(13);
-        t.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText));
+        t.setTextColor(org.sealgram.ui.SealGlass.TEXT);
         t.setTypeface(Typeface.DEFAULT_BOLD);
         texts.addView(t);
 
@@ -147,7 +147,7 @@ public class SealRemovalActivity extends BaseFragment {
         TextView b = new TextView(context);
         b.setText(body);
         b.setTextSize(15);
-        b.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        b.setTextColor(org.sealgram.ui.SealGlass.TEXT);
         b.setMaxLines(4);
         b.setEllipsize(android.text.TextUtils.TruncateAt.END);
         texts.addView(b);
@@ -161,7 +161,7 @@ public class SealRemovalActivity extends BaseFragment {
             meta += (meta.isEmpty() ? "" : " · ") + SealGramI18n.t("KeepOpenMedia");
             hint.setText(meta);
             hint.setTextSize(12);
-            hint.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+            hint.setTextColor(org.sealgram.ui.SealGlass.SUB);
             texts.addView(hint);
         }
         row.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));

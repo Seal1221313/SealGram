@@ -74,12 +74,16 @@ public class SealGramMenuActivity extends BaseFragment {
         @Override
         public View createView(int viewType) {
             ScrollView scroll = new ScrollView(getParentActivity());
-            scroll.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
             scroll.setVerticalScrollBarEnabled(false);
             LinearLayout root = new LinearLayout(getParentActivity());
             root.setOrientation(LinearLayout.VERTICAL);
             root.setPadding(0, 0, 0, AndroidUtilities.dp(28));
             scroll.addView(root, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            scroll.getViewTreeObserver().addOnScrollChangedListener(() -> {
+                for (int i = 0; i < root.getChildCount(); i++) {
+                    root.getChildAt(i).invalidate();
+                }
+            });
             pages.put(viewType, scroll);
             return scroll;
         }
@@ -108,13 +112,12 @@ public class SealGramMenuActivity extends BaseFragment {
 
         LinearLayout page = new LinearLayout(context);
         page.setOrientation(LinearLayout.VERTICAL);
-        page.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
+        page.setBackground(org.sealgram.ui.SealGlass.background());
 
         LinearLayout tabBar = new LinearLayout(context);
         tabBar.setOrientation(LinearLayout.HORIZONTAL);
         tabBar.setGravity(Gravity.CENTER_VERTICAL);
         tabBar.setPadding(AndroidUtilities.dp(8), AndroidUtilities.dp(8), AndroidUtilities.dp(8), AndroidUtilities.dp(6));
-        tabBar.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
 
         for (int i = 0; i < TAB_COUNT; i++) {
             final int index = i;
@@ -138,7 +141,6 @@ public class SealGramMenuActivity extends BaseFragment {
         page.addView(tabBar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         pager = new ViewPagerFixed(context);
-        pager.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
         adapter = new TabsAdapter();
         pager.setAdapter(adapter);
         pager.addOnTabAnimationUpdateListener(manual -> updatePills());
@@ -177,8 +179,8 @@ public class SealGramMenuActivity extends BaseFragment {
         if (pager == null) {
             return;
         }
-        int accent = Theme.getColor(Theme.key_switchTrackChecked);
-        int gray = Theme.getColor(Theme.key_windowBackgroundWhiteGrayText);
+        int accent = 0xFFFFFFFF;
+        int gray = org.sealgram.ui.SealGlass.SUB;
         for (int i = 0; i < TAB_COUNT; i++) {
             float a = pager.getPositionVisibility(i);
             TextView pill = pills[i];
@@ -190,9 +192,17 @@ public class SealGramMenuActivity extends BaseFragment {
             bg.setColor(Color.argb((int) (255 * a), Color.red(accent), Color.green(accent), Color.blue(accent)));
             pill.setBackground(bg);
             pill.setTextColor(Color.rgb(
-                    lerp(Color.red(gray), 255, a),
-                    lerp(Color.green(gray), 255, a),
-                    lerp(Color.blue(gray), 255, a)));
+                    lerp(Color.red(gray), 12, a),
+                    lerp(Color.green(gray), 12, a),
+                    lerp(Color.blue(gray), 14, a)));
+            // Cards move with the pager, so their blur has to follow.
+            android.widget.ScrollView current = adapter == null ? null : adapter.pages.get(i);
+            if (current != null && current.getChildCount() > 0) {
+                ViewGroup content = (ViewGroup) current.getChildAt(0);
+                for (int k = 0; k < content.getChildCount(); k++) {
+                    content.getChildAt(k).invalidate();
+                }
+            }
             pill.setAlpha(0.72f + 0.28f * a);
         }
     }

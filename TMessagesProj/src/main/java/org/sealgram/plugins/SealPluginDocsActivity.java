@@ -233,7 +233,7 @@ public class SealPluginDocsActivity extends BaseFragment {
         final TextView head = new TextView(ctx);
         head.setTextSize(16);
         head.setTypeface(Typeface.DEFAULT_BOLD);
-        head.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        head.setTextColor(org.sealgram.ui.SealGlass.TEXT);
         head.setPadding(AndroidUtilities.dp(18), AndroidUtilities.dp(16), AndroidUtilities.dp(18), AndroidUtilities.dp(16));
         final LinearLayout body = new LinearLayout(ctx);
         body.setOrientation(LinearLayout.VERTICAL);
@@ -270,7 +270,7 @@ public class SealPluginDocsActivity extends BaseFragment {
         t.setText(text);
         t.setTextSize(14);
         t.setLineSpacing(AndroidUtilities.dp(2), 1f);
-        t.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        t.setTextColor(org.sealgram.ui.SealGlass.TEXT);
         final LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         lp.bottomMargin = AndroidUtilities.dp(10);
         body.addView(t, lp);
@@ -281,10 +281,10 @@ public class SealPluginDocsActivity extends BaseFragment {
         t.setText(code);
         t.setTypeface(Typeface.MONOSPACE);
         t.setTextSize(12.5f);
-        t.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        t.setTextColor(org.sealgram.ui.SealGlass.TEXT);
         t.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(10), AndroidUtilities.dp(12), AndroidUtilities.dp(10));
         final GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Theme.getColor(Theme.key_windowBackgroundGray));
+        bg.setColor(org.sealgram.ui.SealGlass.FILL);
         bg.setCornerRadius(AndroidUtilities.dp(10));
         t.setBackground(bg);
         t.setOnClickListener(v -> {
