@@ -75,6 +75,10 @@ public final class SealUpdateCheck {
         if (lastSuccessAt != 0 && now - lastSuccessAt < RECHECK_AFTER_SUCCESS_MS) return;
         if (lastAttemptAt != 0 && now - lastAttemptAt < RETRY_AFTER_FAILURE_MS) return;
         lastAttemptAt = now;
+        // The downloaded APK is no longer needed once it has been installed.
+        if (newer() == null) {
+            new File(new File(ApplicationLoader.applicationContext.getFilesDir(), "cache"), "SealGram-update.apk").delete();
+        }
         // A release found earlier is offered right away, even without network.
         AndroidUtilities.runOnUIThread(() -> offer(false, 5), 1500);
         Utilities.globalQueue.postRunnable(() -> check(false));
