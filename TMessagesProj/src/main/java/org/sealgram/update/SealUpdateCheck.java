@@ -10,6 +10,9 @@ package org.sealgram.update;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
+import android.animation.ObjectAnimator;
+import android.animation.PropertyValuesHolder;
+import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.app.Dialog;
 import android.content.Intent;
@@ -38,6 +41,7 @@ import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.SealGramI18n;
 import org.telegram.messenger.Utilities;
+import org.telegram.ui.Components.RLottieImageView;
 import org.telegram.ui.LaunchActivity;
 
 import java.io.ByteArrayOutputStream;
@@ -167,6 +171,8 @@ public final class SealUpdateCheck {
         try {
             final String version = newer();
             if (version == null || (shown && !manual)) return;
+            // "Don't remind" hides only this exact version; a manual check still shows it.
+            if (!manual && version.equals(prefs().getString("skip", ""))) return;
             final Activity activity = LaunchActivity.instance;
             if (activity == null || activity.isFinishing()) {
                 if (attempts > 0) AndroidUtilities.runOnUIThread(() -> offer(manual, attempts - 1), 2000);
@@ -180,8 +186,21 @@ public final class SealUpdateCheck {
     }
 
     private static void banner(Activity activity, String version) {
-        final Dialog dialog = new Dialog(activity);
+        final boolean[] waiting = {false};
+        final TextView[] button = new TextView[1];
+        final Dialog dialog = new Dialog(activity) {
+            @Override
+            public void onWindowFocusChanged(boolean focused) {
+                super.onWindowFocusChanged(focused);
+                // Back from system settings with the permission granted: continue by itself.
+                if (focused && waiting[0] && canInstall(activity)) {
+                    waiting[0] = false;
+                    start(activity, button[0]);
+                }
+            }
+        };
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dialog.setCancelable(false);
 
         final LinearLayout card = new LinearLayout(activity);
         card.setOrientation(LinearLayout.VERTICAL);
@@ -193,9 +212,11 @@ public final class SealUpdateCheck {
         top.setGravity(Gravity.CENTER_HORIZONTAL);
         top.setPadding(dp(20), dp(24), dp(20), dp(20));
         top.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFF2A8BE8, 0xFF5B4BD6}));
-        final ImageView logo = new ImageView(activity);
-        logo.setImageResource(R.mipmap.ic_launcher);
-        top.addView(logo, new LinearLayout.LayoutParams(dp(84), dp(84)));
+        final RLottieImageView gift = new RLottieImageView(activity);
+        gift.setAnimation(R.raw.gift, 140, 140);
+        gift.setAutoRepeat(true);
+        gift.playAnimation();
+        top.addView(gift, new LinearLayout.LayoutParams(dp(140), dp(140)));
         top.addView(text(activity, SealGramI18n.t("UpdTitle"), 22, Color.WHITE, true, Gravity.CENTER), margin(12));
         top.addView(text(activity, "SealGram " + version, 14, 0xDDFFFFFF, false, Gravity.CENTER), margin(4));
         card.addView(top);
@@ -210,14 +231,43 @@ public final class SealUpdateCheck {
         final TextView action = text(activity, SealGramI18n.t("UpdBtn"), 16, Color.WHITE, true, Gravity.CENTER);
         action.setPadding(dp(12), dp(14), dp(12), dp(14));
         action.setBackground(round(0xFF2A8BE8, 14));
-        action.setOnClickListener(v -> start(activity, action));
+        button[0] = action;
+        action.setOnClickListener(v -> {
+            waiting[0] = !canInstall(activity);
+            start(activity, action);
+        });
         body.addView(action, margin(18));
 
-        final TextView later = text(activity, SealGramI18n.t("UpdateLater"), 14, 0xFF9AA8C0, false, Gravity.CENTER);
-        later.setPadding(dp(12), dp(12), dp(12), dp(4));
+        final LinearLayout others = new LinearLayout(activity);
+        final TextView later = text(activity, SealGramI18n.t("UpdateLater"), 14, 0xFFE6ECF7, false, Gravity.CENTER);
+        later.setPadding(dp(8), dp(12), dp(8), dp(12));
+        later.setBackground(round(0x1FFFFFFF, 14));
         later.setOnClickListener(v -> dialog.dismiss());
-        body.addView(later, margin(4));
+        others.addView(later, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
+        final TextView never = text(activity, SealGramI18n.t("UpdSkip"), 14, 0xFF9AA8C0, false, Gravity.CENTER);
+        never.setPadding(dp(8), dp(12), dp(8), dp(12));
+        never.setOnClickListener(v -> {
+            prefs().edit().putString("skip", version).apply();
+            dialog.dismiss();
+        });
+        final LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f);
+        half.leftMargin = dp(8);
+        others.addView(never, half);
+        body.addView(others, margin(10));
         card.addView(body);
+
+        final ObjectAnimator pulse = ObjectAnimator.ofPropertyValuesHolder(action,
+                PropertyValuesHolder.ofFloat("scaleX", 1f, 1.04f),
+                PropertyValuesHolder.ofFloat("scaleY", 1f, 1.04f));
+        pulse.setDuration(700);
+        pulse.setRepeatCount(ValueAnimator.INFINITE);
+        pulse.setRepeatMode(ValueAnimator.REVERSE);
+        pulse.start();
+        dialog.setOnDismissListener(d -> pulse.cancel());
+        card.setAlpha(0f);
+        card.setScaleX(0.85f);
+        card.setScaleY(0.85f);
+        card.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(300).start();
 
         final ScrollView scroll = new ScrollView(activity);
         scroll.addView(card);
@@ -269,9 +319,13 @@ public final class SealUpdateCheck {
         parent.addView(row, margin(12));
     }
 
+    private static boolean canInstall(Activity activity) {
+        return Build.VERSION.SDK_INT < 26 || activity.getPackageManager().canRequestPackageInstalls();
+    }
+
     private static void start(Activity activity, TextView button) {
         if (downloading) return;
-        if (Build.VERSION.SDK_INT >= 26 && !activity.getPackageManager().canRequestPackageInstalls()) {
+        if (!canInstall(activity)) {
             toast(SealGramI18n.t("UpdAllow"));
             activity.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                     Uri.parse("package:" + activity.getPackageName())));

@@ -301,7 +301,8 @@ public final class SealGramI18n {
         add("UpdSafe", "The file is verified, Android asks before installing", "Файл проверяется, перед установкой Android спросит", "Файл перевіряється, перед встановленням Android запитає", "Файл тексеріледі, орнату алдында Android сұрайды");
         add("UpdBtn", "Update", "Обновить", "Оновити", "Жаңарту");
         add("UpdLoading", "Downloading %1$s", "Скачивается %1$s", "Завантаження %1$s", "Жүктелуде %1$s");
-        add("UpdAllow", "Allow installing for SealGram, go back and press Update again", "Разрешите установку для SealGram, вернитесь и нажмите «Обновить» ещё раз", "Дозвольте встановлення для SealGram, поверніться і натисніть «Оновити» ще раз", "SealGram үшін орнатуға рұқсат беріп, қайта оралып «Жаңарту» басыңыз");
+        add("UpdAllow", "Allow installing for SealGram and come back: the download will start", "Разрешите установку для SealGram и вернитесь: скачивание начнётся", "Дозвольте встановлення для SealGram і поверніться: завантаження почнеться", "SealGram үшін орнатуға рұқсат беріп, қайта оралыңыз: жүктеу басталады");
+        add("UpdSkip", "Don't remind", "Не напоминать", "Не нагадувати", "Еске салмау");
         add("UpdBad", "Could not download or verify the update", "Не удалось скачать или проверить обновление", "Не вдалося завантажити або перевірити оновлення", "Жаңартуды жүктеу немесе тексеру мүмкін болмады");
         add("UpdCheckRow", "Check for updates", "Проверить обновление", "Перевірити оновлення", "Жаңартуды тексеру");
         add("UpdateLater", "Later", "Позже", "Пізніше", "Кейінірек");
