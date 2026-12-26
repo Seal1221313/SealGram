@@ -23,16 +23,17 @@ import android.view.Window;
 import android.widget.CompoundButton;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.Switch;
 import android.widget.TextView;
 
+import org.sealgram.ui.SealSwitch;
+
 public final class ShieldDialog {
-    private static final int BG = 0xFF17171A;
-    private static final int CARD = 0xFF222226;
-    private static final int ACCENT = 0xFF5EB5F7;
-    private static final int BTN = 0xFF2F6FA3;
+    private static final int BG = 0xFF0B0B0E;
+    private static final int CARD = 0x14FFFFFF;
+    private static final int ACCENT = 0xFFF5F5F7;
+    private static final int BTN = 0x1FFFFFFF;
     private static final int WHITE = 0xFFFFFFFF;
-    private static final int SUB = 0xFF9A9AA3;
+    private static final int SUB = 0xFF9C9CA6;
 
     private static final int[] TOGGLE_LABEL = {GuardLang.T_CONTACT, GuardLang.T_LOTTIE, GuardLang.T_SCAM,
             GuardLang.T_SESSION, GuardLang.T_FILE, GuardLang.T_META};
@@ -67,7 +68,9 @@ public final class ShieldDialog {
     private static LinearLayout card(Activity a, String title) {
         LinearLayout c = new LinearLayout(a);
         c.setOrientation(LinearLayout.VERTICAL);
-        c.setBackground(round(a, CARD, 16));
+        GradientDrawable glass = round(a, CARD, 20);
+        glass.setStroke(dp(a, 1), 0x33FFFFFF);
+        c.setBackground(glass);
         c.setPadding(dp(a, 16), dp(a, 14), dp(a, 16), dp(a, 14));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -79,21 +82,24 @@ public final class ShieldDialog {
         return c;
     }
 
-    private static Switch toggle(Activity a, String text, boolean checked, CompoundButton.OnCheckedChangeListener l) {
-        Switch s = new Switch(a);
-        s.setText(text);
-        s.setTextColor(WHITE);
-        s.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        s.setChecked(checked);
-        s.setPadding(0, dp(a, 8), 0, dp(a, 8));
-        s.setOnCheckedChangeListener(l);
-        return s;
+    private static View toggle(Activity a, String text, boolean checked, final CompoundButton.OnCheckedChangeListener l) {
+        LinearLayout row = new LinearLayout(a);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, dp(a, 9), 0, dp(a, 9));
+        TextView t = label(a, text, 15, WHITE, false);
+        t.setPadding(0, 0, dp(a, 12), 0);
+        row.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        final SealSwitch s = new SealSwitch(a, checked, on -> l.onCheckedChanged(null, on));
+        row.addView(s, new LinearLayout.LayoutParams(dp(a, 51), dp(a, 31)));
+        row.setOnClickListener(v -> s.toggle());
+        return row;
     }
 
     private static TextView button(Activity a, String text, View.OnClickListener l) {
         TextView b = label(a, text, 14, WHITE, true);
+        b.setMinHeight(dp(a, 44));
         b.setGravity(Gravity.CENTER);
-        b.setBackground(round(a, BTN, 10));
+        b.setBackground(round(a, BTN, 22));
         b.setPadding(dp(a, 14), dp(a, 10), dp(a, 14), dp(a, 10));
         b.setClickable(true);
         b.setOnClickListener(l);
@@ -113,7 +119,10 @@ public final class ShieldDialog {
         final Dialog dlg = new Dialog(a, android.R.style.Theme_DeviceDefault_Dialog_NoActionBar);
         LinearLayout shell = new LinearLayout(a);
         shell.setOrientation(LinearLayout.VERTICAL);
-        shell.setBackground(round(a, BG, 22));
+        GradientDrawable base = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{0xFF26262C, BG, BG, 0xFF1C1C22});
+        base.setCornerRadius(dp(a, 24));
+        shell.setBackground(base);
 
         LinearLayout head = new LinearLayout(a);
         head.setOrientation(LinearLayout.HORIZONTAL);
@@ -121,7 +130,7 @@ public final class ShieldDialog {
         head.setPadding(dp(a, 20), dp(a, 16), dp(a, 12), dp(a, 8));
         LinearLayout titles = new LinearLayout(a);
         titles.setOrientation(LinearLayout.VERTICAL);
-        titles.addView(label(a, "\uD83D\uDEE1  " + GuardLang.t(GuardLang.HUB_TITLE), 20, WHITE, true));
+        titles.addView(label(a, GuardLang.t(GuardLang.HUB_TITLE), 20, WHITE, true));
         head.addView(titles, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         TextView close = label(a, "\u2715", 20, SUB, false);
         close.setPadding(dp(a, 14), dp(a, 6), dp(a, 14), dp(a, 6));
@@ -137,9 +146,9 @@ public final class ShieldDialog {
 
         LinearLayout body = new LinearLayout(a);
         body.setOrientation(LinearLayout.VERTICAL);
-        body.setPadding(dp(a, 14), dp(a, 6), dp(a, 14), dp(a, 14));
+        body.setPadding(dp(a, 14), dp(a, 6), dp(a, 14), dp(a, 28));
 
-        LinearLayout prot = card(a, "\u2699\uFE0F  " + GuardLang.t(GuardLang.HUB_PROT));
+        LinearLayout prot = card(a, GuardLang.t(GuardLang.HUB_PROT));
         for (int i = 0; i < Shield.ALL.length; i++) {
             final String key = Shield.ALL[i];
             prot.addView(toggle(a, GuardLang.t(TOGGLE_LABEL[i]), Shield.on(key),
@@ -152,7 +161,7 @@ public final class ShieldDialog {
         }
         body.addView(prot);
 
-        LinearLayout stats = card(a, "\uD83D\uDCCA  " + GuardLang.t(GuardLang.ST_HDR));
+        LinearLayout stats = card(a, GuardLang.t(GuardLang.ST_HDR));
         final TextView[] rows = new TextView[Shield.ALL.length];
         for (int i = 0; i < rows.length; i++) {
             rows[i] = label(a, "", 14, ACCENT, false);
@@ -183,7 +192,7 @@ public final class ShieldDialog {
         stats.addView(btns);
         body.addView(stats);
 
-        LinearLayout gram = card(a, "\u270D\uFE0F  " + GuardLang.t(GuardLang.G_TITLE));
+        LinearLayout gram = card(a, GuardLang.t(GuardLang.G_TITLE));
         gram.addView(toggle(a, GuardLang.t(GuardLang.G_TOGGLE), Shield.on("grammar"),
                 new CompoundButton.OnCheckedChangeListener() {
                     @Override
@@ -206,7 +215,7 @@ public final class ShieldDialog {
         gram.addView(ghint);
         body.addView(gram);
 
-        LinearLayout crypt = card(a, "\uD83D\uDD10  SealCrypt");
+        LinearLayout crypt = card(a, "SealCrypt");
         TextView help = label(a, GuardLang.t(GuardLang.C_HELP), 13, SUB, false);
         help.setPadding(0, dp(a, 2), 0, dp(a, 2));
         crypt.addView(help);
