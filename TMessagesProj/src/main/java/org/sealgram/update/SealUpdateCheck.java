@@ -10,9 +10,6 @@ package org.sealgram.update;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
-import android.animation.ObjectAnimator;
-import android.animation.PropertyValuesHolder;
-import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.app.Dialog;
 import android.content.Intent;
@@ -27,6 +24,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
 import android.view.Gravity;
+import android.view.View;
 import android.view.Window;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -41,7 +39,6 @@ import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.SealGramI18n;
 import org.telegram.messenger.Utilities;
-import org.telegram.ui.Components.RLottieImageView;
 import org.telegram.ui.LaunchActivity;
 
 import java.io.ByteArrayOutputStream;
@@ -129,10 +126,42 @@ public final class SealUpdateCheck {
                 if (manual) toast(SealGramI18n.format("UpdateNone", BuildVars.BUILD_VERSION_STRING));
                 return;
             }
+            prefs().edit().putString("notes", notes()).apply();
             AndroidUtilities.runOnUIThread(() -> offer(manual, 5));
         } catch (Throwable t) {
             FileLog.d("SealUpdate: " + t.getClass().getSimpleName());
             if (manual) toast(SealGramI18n.format("UpdateFail", t.getClass().getSimpleName()));
+        } finally {
+            if (c != null) c.disconnect();
+        }
+    }
+
+    /** The newest "what's new" entry in the mod's language, straight from the repository. */
+    private static String notes() {
+        HttpURLConnection c = null;
+        try {
+            final String code = SealGramI18n.languageCode();
+            c = (HttpURLConnection) new URL("https://raw.githubusercontent.com/Seal1221313/SealGram/main/TMessagesProj/src/main/assets/sealgram_changelog"
+                    + ("uk".equals(code) ? "" : "_" + code) + ".txt").openConnection();
+            c.setConnectTimeout(8000);
+            c.setReadTimeout(8000);
+            if (c.getResponseCode() != 200) return "";
+            final StringBuilder out = new StringBuilder();
+            int lines = 0;
+            boolean inside = false;
+            try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(c.getInputStream(), "UTF-8"))) {
+                for (String line; (line = r.readLine()) != null && lines < 4; ) {
+                    if (line.startsWith("## ")) {
+                        if (inside) break;
+                        inside = true;
+                    } else if (inside && line.startsWith("• ")) {
+                        out.append(lines++ == 0 ? "" : "\n").append(line.substring(2));
+                    }
+                }
+            }
+            return out.toString();
+        } catch (Throwable t) {
+            return "";
         } finally {
             if (c != null) c.disconnect();
         }
@@ -204,47 +233,59 @@ public final class SealUpdateCheck {
 
         final LinearLayout card = new LinearLayout(activity);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(round(0xFF121A2B, 24));
+        final GradientDrawable surface = round(0xFF101013, 22);
+        surface.setStroke(dp(1), 0x33FFFFFF);
+        card.setBackground(surface);
         card.setClipToOutline(true);
-
-        final LinearLayout top = new LinearLayout(activity);
-        top.setOrientation(LinearLayout.VERTICAL);
-        top.setGravity(Gravity.CENTER_HORIZONTAL);
-        top.setPadding(dp(20), dp(24), dp(20), dp(20));
-        top.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFF2A8BE8, 0xFF5B4BD6}));
-        final RLottieImageView gift = new RLottieImageView(activity);
-        gift.setAnimation(R.raw.gift, 140, 140);
-        gift.setAutoRepeat(true);
-        gift.playAnimation();
-        top.addView(gift, new LinearLayout.LayoutParams(dp(140), dp(140)));
-        top.addView(text(activity, SealGramI18n.t("UpdTitle"), 22, Color.WHITE, true, Gravity.CENTER), margin(12));
-        top.addView(text(activity, "SealGram " + version, 14, 0xDDFFFFFF, false, Gravity.CENTER), margin(4));
-        card.addView(top);
 
         final LinearLayout body = new LinearLayout(activity);
         body.setOrientation(LinearLayout.VERTICAL);
-        body.setPadding(dp(20), dp(8), dp(20), dp(16));
-        line(activity, body, R.drawable.seal_up_shield, SealGramI18n.t("UpdStable"));
-        line(activity, body, R.drawable.seal_up_spark, SealGramI18n.t("UpdNew"));
-        line(activity, body, R.drawable.seal_up_rocket, SealGramI18n.t("UpdSafe"));
+        body.setPadding(dp(22), dp(22), dp(22), dp(16));
 
-        final TextView action = text(activity, SealGramI18n.t("UpdBtn"), 16, Color.WHITE, true, Gravity.CENTER);
+        final LinearLayout head = new LinearLayout(activity);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        final ImageView logo = new ImageView(activity);
+        logo.setImageResource(R.mipmap.ic_launcher);
+        head.addView(logo, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        final LinearLayout titles = new LinearLayout(activity);
+        titles.setOrientation(LinearLayout.VERTICAL);
+        titles.setPadding(dp(14), 0, 0, 0);
+        titles.addView(text(activity, SealGramI18n.t("UpdTitle"), 19, 0xFFF5F5F7, true, Gravity.START));
+        titles.addView(text(activity, "SealGram " + version, 13, 0xFF9C9CA6, false, Gravity.START), margin(2));
+        head.addView(titles, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        body.addView(head);
+
+        final String notes = prefs().getString("notes", "");
+        if (!notes.isEmpty()) {
+            final View divider = new View(activity);
+            divider.setBackgroundColor(0x1FFFFFFF);
+            final LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1);
+            dlp.topMargin = dp(18);
+            body.addView(divider, dlp);
+            for (String item : notes.split("\n")) {
+                final TextView t = text(activity, item, 14, 0xFFD5D5DB, false, Gravity.START);
+                t.setLineSpacing(dp(2), 1f);
+                body.addView(t, margin(12));
+            }
+        }
+
+        final TextView action = text(activity, SealGramI18n.t("UpdBtn"), 15, 0xFF0C0C0E, true, Gravity.CENTER);
         action.setPadding(dp(12), dp(14), dp(12), dp(14));
-        action.setBackground(round(0xFF2A8BE8, 14));
+        action.setBackground(round(0xFFF5F5F7, 24));
         button[0] = action;
         action.setOnClickListener(v -> {
             waiting[0] = !canInstall(activity);
             start(activity, action);
         });
-        body.addView(action, margin(18));
+        body.addView(action, margin(22));
 
         final LinearLayout others = new LinearLayout(activity);
-        final TextView later = text(activity, SealGramI18n.t("UpdateLater"), 14, 0xFFE6ECF7, false, Gravity.CENTER);
+        final TextView later = text(activity, SealGramI18n.t("UpdateLater"), 14, 0xFFF5F5F7, false, Gravity.CENTER);
         later.setPadding(dp(8), dp(12), dp(8), dp(12));
-        later.setBackground(round(0x1FFFFFFF, 14));
+        later.setBackground(round(0x1FFFFFFF, 24));
         later.setOnClickListener(v -> dialog.dismiss());
         others.addView(later, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
-        final TextView never = text(activity, SealGramI18n.t("UpdSkip"), 14, 0xFF9AA8C0, false, Gravity.CENTER);
+        final TextView never = text(activity, SealGramI18n.t("UpdSkip"), 14, 0xFF9C9CA6, false, Gravity.CENTER);
         never.setPadding(dp(8), dp(12), dp(8), dp(12));
         never.setOnClickListener(v -> {
             prefs().edit().putString("skip", version).apply();
@@ -256,18 +297,9 @@ public final class SealUpdateCheck {
         body.addView(others, margin(10));
         card.addView(body);
 
-        final ObjectAnimator pulse = ObjectAnimator.ofPropertyValuesHolder(action,
-                PropertyValuesHolder.ofFloat("scaleX", 1f, 1.04f),
-                PropertyValuesHolder.ofFloat("scaleY", 1f, 1.04f));
-        pulse.setDuration(700);
-        pulse.setRepeatCount(ValueAnimator.INFINITE);
-        pulse.setRepeatMode(ValueAnimator.REVERSE);
-        pulse.start();
-        dialog.setOnDismissListener(d -> pulse.cancel());
         card.setAlpha(0f);
-        card.setScaleX(0.85f);
-        card.setScaleY(0.85f);
-        card.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(300).start();
+        card.setTranslationY(dp(24));
+        card.animate().alpha(1f).translationY(0).setDuration(240).start();
 
         final ScrollView scroll = new ScrollView(activity);
         scroll.addView(card);
@@ -305,18 +337,6 @@ public final class SealUpdateCheck {
         t.setGravity(gravity);
         if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
         return t;
-    }
-
-    private static void line(Activity a, LinearLayout parent, int icon, String value) {
-        final LinearLayout row = new LinearLayout(a);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        final ImageView image = new ImageView(a);
-        image.setImageResource(icon);
-        row.addView(image, new LinearLayout.LayoutParams(dp(26), dp(26)));
-        final TextView t = text(a, value, 14, 0xFFE6ECF7, false, Gravity.START);
-        t.setPadding(dp(12), 0, 0, 0);
-        row.addView(t, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        parent.addView(row, margin(12));
     }
 
     private static boolean canInstall(Activity activity) {
