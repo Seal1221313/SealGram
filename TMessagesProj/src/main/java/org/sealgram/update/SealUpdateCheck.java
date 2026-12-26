@@ -60,6 +60,7 @@ import java.util.regex.Pattern;
 public final class SealUpdateCheck {
 
     private static final String API = "https://api.github.com/repos/Seal1221313/SealGram/releases/latest";
+    private static final String MANIFEST = "https://github.com/Seal1221313/SealGram/releases/latest/download/update.json";
     private static final Pattern VERSION = Pattern.compile("(\\d+)\\.(\\d+)\\.(\\d+)-b(\\d+)", Pattern.CASE_INSENSITIVE);
     private static final long RECHECK_AFTER_SUCCESS_MS = 10L * 60 * 1000;
     private static boolean shown;
@@ -90,14 +91,24 @@ public final class SealUpdateCheck {
         Utilities.globalQueue.postRunnable(() -> check(true));
     }
 
+    private static HttpURLConnection request(String url) throws Exception {
+        final HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setConnectTimeout(8000);
+        c.setReadTimeout(8000);
+        c.setUseCaches(false);
+        c.setRequestProperty("User-Agent", "SealGram");
+        return c;
+    }
+
     private static void check(boolean manual) {
         HttpURLConnection c = null;
         try {
-            c = (HttpURLConnection) new URL(API).openConnection();
-            c.setConnectTimeout(8000);
-            c.setReadTimeout(8000);
-            c.setRequestProperty("Accept", "application/vnd.github+json");
-            c.setRequestProperty("User-Agent", "SealGram");
+            // The release file has no request limit; the API is only the fallback.
+            c = request(MANIFEST);
+            if (c.getResponseCode() != 200) {
+                c.disconnect();
+                c = request(API);
+            }
             final int code = c.getResponseCode();
             if (code != 200) {
                 if (manual) toast(SealGramI18n.format("UpdateFail", "HTTP " + code));

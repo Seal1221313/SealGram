@@ -267,8 +267,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # update.json is a plain release file: the app reads it without GitHub's API request limit.
+          python3 - <<'PY'
+          import hashlib, json, os
+          base = "https://github.com/%s/releases/latest/download/" % os.environ["GITHUB_REPOSITORY"]
+          names = ["SealGram.apk", "SealGram-arm64.apk", "SealGram-arm32.apk"]
+          assets = [{"name": n, "browser_download_url": base + n,
+                     "digest": "sha256:" + hashlib.sha256(open(n, "rb").read()).hexdigest()} for n in names]
+          json.dump({"name": "SealGram " + os.environ["APP_VERSION_NAME"], "assets": assets}, open("update.json", "w"))
+          PY
           gh release delete sealgram-13.2.2 --cleanup-tag -y || true
-          gh release create sealgram-13.2.2 SealGram.apk SealGram-arm64.apk SealGram-arm32.apk \
+          gh release create sealgram-13.2.2 SealGram.apk SealGram-arm64.apk SealGram-arm32.apk update.json \
             --title "SealGram ${APP_VERSION_NAME}" \
             --notes-file RELEASE_NOTES.md \
             --latest
