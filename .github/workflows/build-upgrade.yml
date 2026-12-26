@@ -219,6 +219,26 @@ jobs:
           cp "$APK" SealGram.apk
           sha256sum SealGram.apk
 
+      - name: Smaller APKs, one processor type each
+        if: success() && !contains(inputs.task, 'compile')
+        env:
+          STORE_PASS: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.SIGNING_KEY_PASSWORD || secrets.SIGNING_STORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          BT="$ANDROID_HOME/build-tools/36.0.0"
+          for pair in arm64:armeabi-v7a arm32:arm64-v8a; do
+            name=${pair%%:*}; drop=${pair#*:}
+            cp SealGram.apk tmp.apk
+            zip -q -d tmp.apk "lib/$drop/*"
+            "$BT/zipalign" -f -p 4 tmp.apk "SealGram-$name.apk"
+            "$BT/apksigner" sign --ks TMessagesProj/config/release.keystore --ks-key-alias "$RELEASE_KEY_ALIAS" --ks-pass env:STORE_PASS --key-pass env:KEY_PASS "SealGram-$name.apk"
+            CERT=$("$BT/apksigner" verify --print-certs "SealGram-$name.apk" | awk -F': ' '/certificate SHA-256 digest/{print $2; exit}' | tr -d ': \r' | tr 'A-F' 'a-f')
+            test "$CERT" = "$SIGNING_KEY_CERT"
+            rm -f tmp.apk "SealGram-$name.apk.idsig"
+            ls -l "SealGram-$name.apk"
+          done
+
       - name: Remove signing key from workspace
         if: ${{ always() }}
         run: rm -f TMessagesProj/config/release.keystore
@@ -248,7 +268,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete sealgram-13.2.2 --cleanup-tag -y || true
-          gh release create sealgram-13.2.2 SealGram.apk \
+          gh release create sealgram-13.2.2 SealGram.apk SealGram-arm64.apk SealGram-arm32.apk \
             --title "SealGram ${APP_VERSION_NAME}" \
             --notes-file RELEASE_NOTES.md \
             --latest

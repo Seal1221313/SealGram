@@ -113,13 +113,22 @@ public final class SealUpdateCheck {
             lastSuccessAt = System.currentTimeMillis();
             final JSONObject release = new JSONObject(body.toString("UTF-8"));
             final JSONArray assets = release.getJSONArray("assets");
+            // The APK for this processor is much smaller; the universal one is the fallback.
+            final String abi = android.os.Build.SUPPORTED_ABIS[0];
+            final String slim = abi.startsWith("arm64") ? "SealGram-arm64.apk" : abi.startsWith("armeabi") ? "SealGram-arm32.apk" : "";
+            JSONObject apk = null;
             for (int i = 0; i < assets.length(); i++) {
                 final JSONObject asset = assets.getJSONObject(i);
-                if (!"SealGram.apk".equals(asset.optString("name"))) continue;
+                final String name = asset.optString("name");
+                if (name.equals(slim) || (apk == null && "SealGram.apk".equals(name))) {
+                    apk = asset;
+                }
+            }
+            if (apk != null) {
                 prefs().edit()
                         .putString("name", release.optString("name"))
-                        .putString("url", asset.optString("browser_download_url"))
-                        .putString("digest", asset.optString("digest"))
+                        .putString("url", apk.optString("browser_download_url"))
+                        .putString("digest", apk.optString("digest"))
                         .apply();
             }
             if (newer() == null) {
@@ -353,7 +362,7 @@ public final class SealUpdateCheck {
         }
         downloading = true;
         button.setText(SealGramI18n.format("UpdLoading", "0%"));
-        Utilities.globalQueue.postRunnable(() -> {
+        new Thread(() -> {
             final File apk = download(button);
             downloading = false;
             AndroidUtilities.runOnUIThread(() -> {
@@ -373,7 +382,7 @@ public final class SealUpdateCheck {
                     toast(SealGramI18n.t("UpdBad"));
                 }
             });
-        });
+        }, "SealUpdate").start();
     }
 
     /** Returns the APK only if the hash, package name and signature all match. */
