@@ -179,7 +179,7 @@ public class SealGramMenuActivity extends BaseFragment {
         if (pager == null) {
             return;
         }
-        int accent = 0xFFFFFFFF;
+        int accent = org.sealgram.ui.SealGlass.enabled() ? 0xFFFFFFFF : Theme.getColor(Theme.key_switchTrackChecked);
         int gray = org.sealgram.ui.SealGlass.SUB;
         for (int i = 0; i < TAB_COUNT; i++) {
             float a = pager.getPositionVisibility(i);
@@ -192,9 +192,9 @@ public class SealGramMenuActivity extends BaseFragment {
             bg.setColor(Color.argb((int) (255 * a), Color.red(accent), Color.green(accent), Color.blue(accent)));
             pill.setBackground(bg);
             pill.setTextColor(Color.rgb(
-                    lerp(Color.red(gray), 12, a),
-                    lerp(Color.green(gray), 12, a),
-                    lerp(Color.blue(gray), 14, a)));
+                    lerp(Color.red(gray), org.sealgram.ui.SealGlass.enabled() ? 12 : 255, a),
+                    lerp(Color.green(gray), org.sealgram.ui.SealGlass.enabled() ? 12 : 255, a),
+                    lerp(Color.blue(gray), org.sealgram.ui.SealGlass.enabled() ? 14 : 255, a)));
             // Cards move with the pager, so their blur has to follow.
             android.widget.ScrollView current = adapter == null ? null : adapter.pages.get(i);
             if (current != null && current.getChildCount() > 0) {
@@ -385,6 +385,16 @@ public class SealGramMenuActivity extends BaseFragment {
                 () -> Browser.openUrl(context, "https://t.me/+85tE-5_22aBkMGQy"));
 
         SealGramHubActivity.header(context, root, SealGramI18n.t("HubUpdates"));
+        LinearLayout look = SealGramHubActivity.card(context, root);
+        SealGramHubActivity.toggle(context, look, SealGramI18n.t("SealTheme"), SealGramI18n.t("SealThemeSub"),
+                org.sealgram.ui.SealGlass.enabled(), value -> {
+                    org.telegram.messenger.SealGram.setPref("seal_theme", value);
+                    AndroidUtilities.runOnUIThread(() -> {
+                        if (getParentLayout() != null) {
+                            getParentLayout().rebuildAllFragmentViews(false, false);
+                        }
+                    }, 300);
+                });
         LinearLayout updates = SealGramHubActivity.card(context, root);
         SealGramHubActivity.row(context, updates, R.drawable.msg_info, SealGramI18n.t("HubWhatsNew"), SealGramI18n.t("HubWhatsNewDesc"),
                 () -> presentFragment(SealPluginDocsActivity.changelog()));

@@ -44,7 +44,6 @@ import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.AvatarDrawable;
 import org.telegram.ui.Components.BackupImageView;
-import org.telegram.ui.Components.Switch;
 import org.sealgram.account.SealAccountInfo;
 
 public class SealGramHubActivity {
@@ -91,6 +90,7 @@ public class SealGramHubActivity {
     public static void setupBar(ActionBar bar, String title, Runnable back) {
         bar.setBackButtonImage(R.drawable.ic_ab_back);
         bar.setAllowOverlayTitle(true);
+        org.sealgram.ui.SealGlass.refresh();
         bar.setTitle(title);
         bar.setBackgroundColor(org.sealgram.ui.SealGlass.BAR);
         bar.setTitleColor(org.sealgram.ui.SealGlass.TEXT);
@@ -199,7 +199,7 @@ public class SealGramHubActivity {
     static void divider(Context c, LinearLayout card, boolean withIcon) {
         if (card.getChildCount() == 0) return;
         View d = new View(c);
-        d.setBackgroundColor(0x1FFFFFFF);
+        d.setBackgroundColor(org.sealgram.ui.SealGlass.enabled() ? 0x1FFFFFFF : Theme.getColor(Theme.key_divider));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1);
         lp.leftMargin = AndroidUtilities.dp(withIcon ? 68 : 18);
         card.addView(d, lp);
@@ -303,12 +303,9 @@ public class SealGramHubActivity {
         LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         tp.rightMargin = AndroidUtilities.dp(12);
         r.addView(texts, tp);
-        Switch sw = new Switch(c);
-        sw.setColors(Theme.key_switchTrack, Theme.key_switchTrackChecked, Theme.key_windowBackgroundWhite, Theme.key_windowBackgroundWhite);
-        sw.setChecked(checked, false);
-        sw.setOnCheckedChangeListener((view, v) -> change.accept(v));
-        r.addView(sw, new LinearLayout.LayoutParams(AndroidUtilities.dp(37), AndroidUtilities.dp(20)));
-        r.setOnClickListener(v -> sw.setChecked(!sw.isChecked(), true));
+        final org.sealgram.ui.SealSwitch sw = new org.sealgram.ui.SealSwitch(c, checked, change);
+        r.addView(sw, new LinearLayout.LayoutParams(AndroidUtilities.dp(51), AndroidUtilities.dp(31)));
+        r.setOnClickListener(v -> sw.toggle());
         card.addView(r);
     }
 

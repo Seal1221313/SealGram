@@ -488,29 +488,56 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             private float downX;
             private float downY;
             private boolean tracking;
+            private View target;
+
+            // The strip only watches for the swipe; taps and scrolling go to the screen under it.
+            private void forward(View v, android.view.MotionEvent event, int action) {
+                final android.view.MotionEvent copy = android.view.MotionEvent.obtain(event);
+                copy.setAction(action);
+                if (action == android.view.MotionEvent.ACTION_DOWN) {
+                    target = null;
+                    for (int i = contentView.indexOfChild(v) - 1; i >= 0 && target == null; i--) {
+                        final View child = contentView.getChildAt(i);
+                        if (child.getVisibility() == View.VISIBLE && send(v, child, copy)) {
+                            target = child;
+                        }
+                    }
+                } else if (target != null) {
+                    send(v, target, copy);
+                }
+                copy.recycle();
+            }
+
+            private boolean send(View from, View to, android.view.MotionEvent event) {
+                final android.view.MotionEvent local = android.view.MotionEvent.obtain(event);
+                local.offsetLocation(from.getLeft() - to.getX(), from.getTop() - to.getY());
+                final boolean used = to.dispatchTouchEvent(local);
+                local.recycle();
+                return used;
+            }
 
             @Override
             public boolean onTouch(View v, android.view.MotionEvent event) {
                 if (sealSidePanel == null) {
                     return false;
                 }
-                switch (event.getActionMasked()) {
-                    case android.view.MotionEvent.ACTION_DOWN:
-                        downX = event.getX();
-                        downY = event.getY();
-                        tracking = true;
-                        return true;
-                    case android.view.MotionEvent.ACTION_MOVE:
-                        if (tracking && event.getX() - downX > dp(26) && Math.abs(event.getY() - downY) < dp(70)) {
-                            tracking = false;
-                            sealSidePanel.open();
-                        }
-                        return true;
-                    case android.view.MotionEvent.ACTION_UP:
-                    case android.view.MotionEvent.ACTION_CANCEL:
-                        tracking = false;
-                        return true;
+                final int action = event.getActionMasked();
+                if (action == android.view.MotionEvent.ACTION_DOWN) {
+                    downX = event.getX();
+                    downY = event.getY();
+                    tracking = true;
+                    forward(v, event, action);
+                    return true;
                 }
+                final float dx = event.getX() - downX;
+                if (action == android.view.MotionEvent.ACTION_MOVE && tracking && dx > dp(26) && dx > Math.abs(event.getY() - downY) * 1.5f) {
+                    tracking = false;
+                    forward(v, event, android.view.MotionEvent.ACTION_CANCEL);
+                    target = null;
+                    sealSidePanel.open();
+                    return true;
+                }
+                forward(v, event, action);
                 return true;
             }
         });

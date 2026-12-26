@@ -8,6 +8,7 @@
  */
 package org.sealgram.ui;
 
+import android.os.Build;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Canvas;
@@ -995,6 +996,7 @@ public class SealSidePanel extends FrameLayout {
         opened = true;
         refreshContent();
         setVisibility(VISIBLE);
+        blurBehind(true);
 
         if (panelWidth <= 0) {
             panelWidth = calculatePanelWidth(getWidth());
@@ -1013,11 +1015,26 @@ public class SealSidePanel extends FrameLayout {
         postDelayed(pingUpdater, 4_000);
     }
 
+    /** Real frosted glass: the screen under the panel is blurred while it is open (Android 12+). */
+    private void blurBehind(boolean on) {
+        if (Build.VERSION.SDK_INT < 31 || !(getParent() instanceof ViewGroup)) return;
+        final ViewGroup parent = (ViewGroup) getParent();
+        final float radius = AndroidUtilities.dp(14);
+        for (int i = 0; i < parent.getChildCount(); i++) {
+            final View child = parent.getChildAt(i);
+            if (child != this) {
+                child.setRenderEffect(on && SealGlass.enabled()
+                        ? android.graphics.RenderEffect.createBlurEffect(radius, radius, android.graphics.Shader.TileMode.CLAMP) : null);
+            }
+        }
+    }
+
     public void close() {
         if (!opened) {
             return;
         }
         opened = false;
+        blurBehind(false);
         removeCallbacks(pingUpdater);
         panel.animate()
                 .translationX(-Math.max(panelWidth, AndroidUtilities.dp(300)))
@@ -1056,6 +1073,13 @@ public class SealSidePanel extends FrameLayout {
     }
 
     private int color(int key) {
+        if (SealGlass.enabled()) {
+            if (key == Theme.key_windowBackgroundWhite) {
+                return Build.VERSION.SDK_INT >= 31 ? 0xB80E0E12 : 0xF00E0E12;
+            }
+            if (key == Theme.key_windowBackgroundWhiteBlackText) return 0xFFF5F5F7;
+            if (key == Theme.key_windowBackgroundWhiteGrayText || key == Theme.key_windowBackgroundWhiteGrayIcon) return 0xFF9C9CA6;
+        }
         return Theme.getColor(key);
     }
 

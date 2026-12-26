@@ -302,6 +302,8 @@ public final class SealGramI18n {
         add("UpdBtn", "Update", "Обновить", "Оновити", "Жаңарту");
         add("UpdLoading", "Downloading %1$s", "Скачивается %1$s", "Завантаження %1$s", "Жүктелуде %1$s");
         add("UpdAllow", "Allow installing for SealGram and come back: the download will start", "Разрешите установку для SealGram и вернитесь: скачивание начнётся", "Дозвольте встановлення для SealGram і поверніться: завантаження почнеться", "SealGram үшін орнатуға рұқсат беріп, қайта оралыңыз: жүктеу басталады");
+        add("SealTheme", "Seal theme", "Тема Seal", "Тема Seal", "Seal тақырыбы");
+        add("SealThemeSub", "Frosted glass in mod settings and the side panel", "Матовое стекло в настройках мода и боковой панели", "Матове скло в налаштуваннях мода та боковій панелі", "Мод баптаулары мен бүйір тақтадағы бұлдыр шыны");
         add("UpdSkip", "Don't remind", "Не напоминать", "Не нагадувати", "Еске салмау");
         add("UpdBad", "Could not download or verify the update", "Не удалось скачать или проверить обновление", "Не вдалося завантажити або перевірити оновлення", "Жаңартуды жүктеу немесе тексеру мүмкін болмады");
         add("UpdCheckRow", "Check for updates", "Проверить обновление", "Перевірити оновлення", "Жаңартуды тексеру");

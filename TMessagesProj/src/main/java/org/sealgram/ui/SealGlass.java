@@ -16,18 +16,35 @@ import android.graphics.PixelFormat;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.BitmapShader;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.view.View;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.SealGram;
+import org.telegram.ui.ActionBar.Theme;
 
 /** Dark frosted glass for the mod's settings: silver silk waves and translucent cards that blur them. */
 public final class SealGlass {
 
-    public static final int TEXT = 0xFFF5F5F7;
-    public static final int SUB = 0xFF9C9CA6;
-    public static final int FILL = 0x26FFFFFF;
-    public static final int BAR = 0xFF08080A;
+    public static int TEXT = 0xFFF5F5F7;
+    public static int SUB = 0xFF9C9CA6;
+    public static int FILL = 0x26FFFFFF;
+    public static int BAR = 0xFF08080A;
+
+    public static boolean enabled() {
+        return SealGram.pref("seal_theme", true);
+    }
+
+    /** Glass colors while the Seal theme is on, Telegram's own theme colors otherwise. */
+    public static void refresh() {
+        final boolean on = enabled();
+        TEXT = on ? 0xFFF5F5F7 : Theme.getColor(Theme.key_windowBackgroundWhiteBlackText);
+        SUB = on ? 0xFF9C9CA6 : Theme.getColor(Theme.key_windowBackgroundWhiteGrayText);
+        FILL = on ? 0x26FFFFFF : Theme.getColor(Theme.key_windowBackgroundGray);
+        BAR = on ? 0xFF08080A : Theme.getColor(Theme.key_windowBackgroundWhite);
+    }
 
     private static Bitmap sharp;
     private static Bitmap blurred;
@@ -58,12 +75,20 @@ public final class SealGlass {
     }
 
     public static Drawable background() {
+        refresh();
+        if (!enabled()) return new ColorDrawable(FILL);
         prepare();
         return new Glass(null);
     }
 
     /** A card background that shows the blurred part of the screen behind it. */
     public static Drawable card(View host) {
+        if (!enabled()) {
+            final GradientDrawable plain = new GradientDrawable();
+            plain.setColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+            plain.setCornerRadius(AndroidUtilities.dp(20));
+            return plain;
+        }
         prepare();
         return new Glass(host);
     }
