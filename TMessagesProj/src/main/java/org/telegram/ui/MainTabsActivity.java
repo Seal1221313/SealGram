@@ -498,7 +498,12 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                     target = null;
                     for (int i = contentView.indexOfChild(v) - 1; i >= 0 && target == null; i--) {
                         final View child = contentView.getChildAt(i);
-                        if (child.getVisibility() == View.VISIBLE && send(v, child, copy)) {
+                        // Only a view that is really under the finger may take the touch.
+                        final float px = v.getLeft() + copy.getX();
+                        final float py = v.getTop() + copy.getY();
+                        final boolean under = px >= child.getX() && px < child.getX() + child.getWidth()
+                                && py >= child.getY() && py < child.getY() + child.getHeight();
+                        if (under && child.getVisibility() == View.VISIBLE && send(v, child, copy)) {
                             target = child;
                         }
                     }
@@ -554,7 +559,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 v.setSystemGestureExclusionRects(java.util.Collections.singletonList(new android.graphics.Rect(0, 0, right - left, bottom - top)));
             }
         });
-        contentView.addView(sealEdgeSwipe, LayoutHelper.createFrame(dp(24), LayoutHelper.MATCH_PARENT, Gravity.LEFT));
+        contentView.addView(sealEdgeSwipe, LayoutHelper.createFrame(18, LayoutHelper.MATCH_PARENT, Gravity.LEFT));
 
         sealSidePanel = new SealSidePanel(context, currentAccount, new SealSidePanel.Listener() {
             @Override
