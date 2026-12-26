@@ -182,7 +182,7 @@ public class SealSidePanel extends FrameLayout {
                 0,
                 topInset(),
                 0,
-                AndroidUtilities.navigationBarHeight + AndroidUtilities.dp(8)
+                AndroidUtilities.dp(8)
         );
         scrollView.addView(content, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -997,6 +997,8 @@ public class SealSidePanel extends FrameLayout {
         refreshContent();
         setVisibility(VISIBLE);
         blurBehind(true);
+        // Keep the last rows above the system navigation buttons.
+        panel.setPadding(0, 0, 0, bottomInset());
 
         if (panelWidth <= 0) {
             panelWidth = calculatePanelWidth(getWidth());
@@ -1027,6 +1029,22 @@ public class SealSidePanel extends FrameLayout {
                         ? android.graphics.RenderEffect.createBlurEffect(radius, radius, android.graphics.Shader.TileMode.CLAMP) : null);
             }
         }
+    }
+
+    private int bottomInset() {
+        int inset = AndroidUtilities.navigationBarHeight;
+        if (Build.VERSION.SDK_INT >= 23 && getRootWindowInsets() != null) {
+            inset = Math.max(inset, Math.max(getRootWindowInsets().getSystemWindowInsetBottom(),
+                    getRootWindowInsets().getStableInsetBottom()));
+        }
+        // The panel may already end above the buttons; then no extra space is needed.
+        final int[] at = new int[2];
+        final View area = getParent() instanceof View ? (View) getParent() : getRootView();
+        area.getLocationOnScreen(at);
+        final android.util.DisplayMetrics screen = new android.util.DisplayMetrics();
+        ((android.view.WindowManager) getContext().getSystemService(Context.WINDOW_SERVICE)).getDefaultDisplay().getRealMetrics(screen);
+        final int below = Math.max(0, screen.heightPixels - (at[1] + area.getHeight()));
+        return Math.max(0, inset - below);
     }
 
     public void close() {
