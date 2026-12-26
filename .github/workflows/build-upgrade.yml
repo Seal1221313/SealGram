@@ -227,6 +227,8 @@ jobs:
         if: success() && !contains(inputs.task, 'compile')
         run: |
           cat > RELEASE_NOTES.md <<'EOF'
+          ## ⬇️ [СКАЧАТЬ SealGram.apk](https://github.com/Seal1221313/SealGram/releases/latest/download/SealGram.apk)
+
           **SealGram — официальный Telegram 13.4.6 (7421)**
 
           - Версия: `<VERSION>`

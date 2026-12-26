@@ -13,7 +13,7 @@
 ![License](https://img.shields.io/badge/License-GPL%20v2%2B-blue)
 ![Price](https://img.shields.io/badge/Цена-бесплатно-brightgreen)
 
-[⬇️ Скачать APK](https://github.com/Seal1221313/SealGram/releases/tag/sealgram-13.2.2) · [📢 Канал](https://t.me/SealGramCHANNEL) · [💬 Форум](https://t.me/renewal_SealGram) · [🌐 Сайт](https://seal-hub.pages.dev)
+[⬇️ Скачать APK](https://github.com/Seal1221313/SealGram/releases/latest/download/SealGram.apk) · [📢 Канал](https://t.me/SealGramCHANNEL) · [💬 Форум](https://t.me/renewal_SealGram) · [🌐 Сайт](https://seal-hub.pages.dev)
 
 </div>
 
