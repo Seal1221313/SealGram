@@ -1,3 +1,9 @@
+## u20261228b | 28.12.2026 · New statistics
+• Anonymous statistics now go to the developer's Cloudflare server. No ID, can be turned off in privacy settings.
+
+## u20261228a | 28.12.2026 · Minor bug fixes
+• Fixed small errors in anonymous statistics.
+
 ## u20261226c | 26.12.2026 · Seal theme and switches
 • iPhone style switches in mod settings.
 • New Seal theme option, frosted side panel.
